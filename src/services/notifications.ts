@@ -1,0 +1,452 @@
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import type { AppData } from '@/src/store';
+import { holidayMap } from '@/src/store';
+import type { Alarm } from '@/src/types';
+import { alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
+import {
+  addDays,
+  atTime,
+  DAY_NAMES_TH,
+  formatThaiDate,
+  formatTime,
+  startOfDay,
+  ymd,
+} from '@/src/utils/time';
+
+export const CHANNEL = {
+  class: 'class',
+  alarm: 'alarm-v1',
+  holiday: 'holiday',
+  task: 'task',
+} as const;
+
+/** ไฟล์เสียงที่ประกาศไว้ใน app.json (plugin expo-notifications) */
+const ALARM_SOUND = 'alarm.wav';
+
+/** iOS ตั้งได้สูงสุด 64 รายการ เผื่อไว้สำหรับเลื่อนปลุก/จับเวลาโฟกัส */
+const IOS_LIMIT = 58;
+const ANDROID_LIMIT = 300;
+
+/** การแจ้งเตือนที่แอปจัดการเอง (ลบ-สร้างใหม่ทุกครั้งที่ข้อมูลเปลี่ยน) ขึ้นต้นด้วย "m:" */
+const MANAGED = 'm:';
+/** การแจ้งเตือนชั่วคราว (เลื่อนปลุก, จับเวลาโฟกัส) ขึ้นต้นด้วย "x:" */
+const EPHEMERAL = 'x:';
+
+/** จำนวนครั้งที่ปลุกซ้ำ ถ้ายังไม่กดปิด (ห่างกันครั้งละ 2 นาที) */
+const ALARM_REPEATS = 2;
+const ALARM_REPEAT_GAP_MIN = 2;
+
+export function configureNotificationHandler() {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
+export async function setupChannelsAndCategories() {
+  try {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(CHANNEL.class, {
+        name: 'แจ้งเตือนคาบเรียน',
+        importance: Notifications.AndroidImportance.HIGH,
+        vibrationPattern: [0, 250, 250, 250],
+        lightColor: '#5B5BD6',
+      });
+      await Notifications.setNotificationChannelAsync(CHANNEL.alarm, {
+        name: 'นาฬิกาปลุก',
+        importance: Notifications.AndroidImportance.MAX,
+        sound: ALARM_SOUND,
+        vibrationPattern: [0, 800, 400, 800, 400, 800],
+        bypassDnd: true,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        audioAttributes: {
+          usage: Notifications.AndroidAudioUsage.ALARM,
+          contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+        },
+      });
+      await Notifications.setNotificationChannelAsync(CHANNEL.task, {
+        name: 'การบ้าน / สอบ / โน้ต',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+      await Notifications.setNotificationChannelAsync(CHANNEL.holiday, {
+        name: 'วันหยุด & สรุปรายวัน',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
+    await Notifications.setNotificationCategoryAsync('alarm', [
+      { identifier: 'snooze', buttonTitle: '😴 เลื่อนปลุก', options: { opensAppToForeground: true } },
+      { identifier: 'stop', buttonTitle: 'ปิดปลุก', options: { opensAppToForeground: true, isDestructive: true } },
+    ]);
+    await Notifications.setNotificationCategoryAsync('task', [
+      { identifier: 'done', buttonTitle: '✅ ทำเสร็จแล้ว', options: { opensAppToForeground: true } },
+    ]);
+  } catch (e) {
+    console.warn('setupChannelsAndCategories failed', e);
+  }
+}
+
+export async function ensurePermission(): Promise<boolean> {
+  const current = await Notifications.getPermissionsAsync();
+  if (current.granted) return true;
+  if (!current.canAskAgain) return false;
+  const req = await Notifications.requestPermissionsAsync({
+    ios: { allowAlert: true, allowSound: true, allowBadge: false },
+  });
+  return req.granted;
+}
+
+export async function exactAlarmStatus(): Promise<'granted' | 'denied' | 'unsupported'> {
+  if (Platform.OS !== 'android') return 'granted';
+  try {
+    const r = await Notifications.getExactAlarmPermissionsAsync();
+    return r.granted ? 'granted' : 'denied';
+  } catch {
+    return 'unsupported';
+  }
+}
+
+export async function requestExactAlarm() {
+  try {
+    await Notifications.requestExactAlarmPermissionsAsync();
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
+type Req = Notifications.NotificationRequestInput & { at: number };
+
+function dateReq(
+  id: string,
+  at: Date,
+  content: Notifications.NotificationContentInput,
+  channelId: string,
+  delivery: 'bestEffort' | 'alarmClock' = 'bestEffort',
+): Req {
+  return {
+    identifier: MANAGED + id,
+    at: at.getTime(),
+    content,
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: at,
+      channelId,
+      delivery,
+    },
+  };
+}
+
+export function alarmContent(alarm: Alarm, repeat = 0): Notifications.NotificationContentInput {
+  const title = repeat ? `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (ปลุกซ้ำ)` : `⏰ ${alarm.label || 'ตื่นได้แล้ว!'}`;
+  return {
+    title,
+    body: alarm.mode === 'smart' ? 'ได้เวลาเตรียมตัวไปเรียนแล้ว 📚' : 'แตะเพื่อปิดหรือเลื่อนปลุก',
+    sound: ALARM_SOUND,
+    categoryIdentifier: 'alarm',
+    priority: Notifications.AndroidNotificationPriority.MAX,
+    interruptionLevel: 'timeSensitive',
+    data: { type: 'alarm', alarmId: alarm.id },
+  };
+}
+
+/** คีย์ของการปลุกแต่ละครั้ง ใช้จำว่าผู้ใช้กดปิดแล้ว */
+export const occurrenceKey = (alarmId: string, at: Date) => `${alarmId}@${ymd(at)}T${formatTime(at)}`;
+
+function buildAlarmRequests(data: AppData & { dismissedAlarms: string[] }, now: Date) {
+  const weekly: Notifications.NotificationRequestInput[] = [];
+  const dated: Req[] = [];
+  const dismissed = new Set(data.dismissedAlarms);
+
+  for (const alarm of data.alarms) {
+    if (!alarm.enabled) continue;
+    const durable = alarm.mode === 'fixed' && alarm.days.length > 0 && !alarm.skipHolidays;
+    if (durable) {
+      // ตั้งแบบรายสัปดาห์ ทำงานต่อได้แม้ไม่เปิดแอปนาน
+      const [hour, minute] = alarm.time.split(':').map(Number);
+      for (const day of alarm.days) {
+        weekly.push({
+          identifier: `${MANAGED}alarm:${alarm.id}:w${day}`,
+          content: alarmContent(alarm),
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+            weekday: day + 1, // expo: 1 = อาทิตย์
+            hour,
+            minute,
+            channelId: CHANNEL.alarm,
+            delivery: 'alarmClock',
+          },
+        });
+      }
+    }
+    // วันที่เจาะจง 7 วันข้างหน้า (smart / ข้ามวันหยุด / ครั้งเดียว) + ปลุกซ้ำ 2 วันข้างหน้า
+    for (let i = 0; i < 8; i++) {
+      const day = addDays(startOfDay(now), i);
+      const at =
+        alarm.days.length === 0 && alarm.mode === 'fixed'
+          ? atTime(day, alarm.time)
+          : alarmTimeOn(data, alarm, day);
+      if (!at || at <= now) continue;
+      const key = occurrenceKey(alarm.id, at);
+      if (dismissed.has(key)) continue;
+      if (!durable) {
+        dated.push(dateReq(`alarm:${alarm.id}:${key}:0`, at, alarmContent(alarm), CHANNEL.alarm, 'alarmClock'));
+      }
+      if (i <= 2) {
+        for (let r = 1; r <= ALARM_REPEATS; r++) {
+          const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
+          dated.push(dateReq(`alarm:${alarm.id}:${key}:${r}`, rt, alarmContent(alarm, r), CHANNEL.alarm, 'alarmClock'));
+        }
+      }
+      if (alarm.days.length === 0 && alarm.mode === 'fixed') break; // ครั้งเดียว
+    }
+  }
+  return { weekly, dated };
+}
+
+function buildOtherRequests(data: AppData, now: Date): Req[] {
+  const out: Req[] = [];
+  const s = data.settings;
+  const hmap = holidayMap(data);
+  const subjects = new Map(data.subjects.map((x) => [x.id, x]));
+
+  // ---- คาบเรียน 14 วันข้างหน้า ----
+  for (let i = 0; i < 14; i++) {
+    const day = addDays(startOfDay(now), i);
+    if (!inSemester(data, day)) continue;
+    if (s.skipClassOnHoliday && hmap.has(ymd(day))) continue;
+    for (const c of classesOn(data, day)) {
+      const where = c.room ? ` • ห้อง ${c.room}` : '';
+      const title = `${c.subject.code ? c.subject.code + ' ' : ''}${c.subject.name}`;
+      const body = `${c.session.start}–${c.session.end}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
+      const before = new Date(c.start.getTime() - s.classReminderMin * 60000);
+      if (s.classReminderMin > 0 && before > now) {
+        out.push(
+          dateReq(`class:${c.session.id}:${ymd(day)}`, before, {
+            title: `📚 อีก ${s.classReminderMin} นาทีเรียน ${title}`,
+            body,
+            interruptionLevel: 'timeSensitive',
+            data: { type: 'class', subjectId: c.subject.id },
+          }, CHANNEL.class),
+        );
+      }
+      if (s.remindAtStart && c.start > now) {
+        out.push(
+          dateReq(`classstart:${c.session.id}:${ymd(day)}`, c.start, {
+            title: `🔔 เริ่มเรียน ${title} แล้ว`,
+            body,
+            data: { type: 'class', subjectId: c.subject.id },
+          }, CHANNEL.class),
+        );
+      }
+    }
+  }
+
+  // ---- การบ้าน / สอบ ----
+  for (const t of data.tasks) {
+    if (t.done) continue;
+    const due = new Date(t.due);
+    const subj = t.subjectId ? subjects.get(t.subjectId) : undefined;
+    const icon = t.kind === 'exam' ? '📝' : t.kind === 'project' ? '🧩' : '📌';
+    const kindTh = t.kind === 'exam' ? 'สอบ' : t.kind === 'project' ? 'ส่งโปรเจกต์' : 'ส่งงาน';
+    for (const min of t.remindBefore) {
+      const at = new Date(due.getTime() - min * 60000);
+      if (at <= now) continue;
+      const when =
+        min === 0 ? 'ตอนนี้' : min < 60 ? `อีก ${min} นาที` : min < 1440 ? `อีก ${min / 60} ชม.` : `อีก ${Math.round(min / 1440)} วัน`;
+      out.push(
+        dateReq(`task:${t.id}:${min}`, at, {
+          title: `${icon} ${kindTh}${when === 'ตอนนี้' ? 'ตอนนี้!' : when}: ${t.title}`,
+          body: `${subj ? subj.name + ' • ' : ''}${formatThaiDate(due, { weekday: true })} ${formatTime(due)}`,
+          categoryIdentifier: 'task',
+          data: { type: 'task', taskId: t.id },
+        }, CHANNEL.task),
+      );
+    }
+  }
+
+  // ---- โน้ตช่วยจำ ----
+  for (const n of data.notes) {
+    if (!n.remindAt) continue;
+    const at = new Date(n.remindAt);
+    if (at <= now) continue;
+    out.push(
+      dateReq(`note:${n.id}`, at, {
+        title: `🗒️ ${n.title || 'โน้ตช่วยจำ'}`,
+        body: n.body.slice(0, 120) || n.checklist.map((c) => `• ${c.text}`).join('\n').slice(0, 120),
+        data: { type: 'note', noteId: n.id },
+      }, CHANNEL.task),
+    );
+  }
+
+  // ---- วันหยุด (เตือนตอนเย็นวันก่อน) ----
+  if (s.holidayNotify) {
+    for (let i = 1; i <= 60; i++) {
+      const day = addDays(startOfDay(now), i);
+      const hs = hmap.get(ymd(day));
+      if (!hs) continue;
+      const at = atTime(addDays(day, -1), s.holidayNotifyTime);
+      if (at <= now) continue;
+      const hasClass = classesOn(data, day).length > 0 && inSemester(data, day);
+      out.push(
+        dateReq(`holiday:${ymd(day)}`, at, {
+          title: `🎉 พรุ่งนี้วันหยุด: ${hs.map((h) => h.name).join(', ')}`,
+          body: hasClass && s.skipClassOnHoliday
+            ? `วัน${DAY_NAMES_TH[day.getDay()]}ที่ ${formatThaiDate(day)} ไม่มีเรียน พักผ่อนให้เต็มที่ 😊`
+            : `วัน${DAY_NAMES_TH[day.getDay()]}ที่ ${formatThaiDate(day)}`,
+          data: { type: 'holiday' },
+        }, CHANNEL.holiday),
+      );
+    }
+  }
+
+  // ---- สรุปตารางพรุ่งนี้ ----
+  if (s.dailySummary) {
+    for (let i = 0; i < 7; i++) {
+      const today = addDays(startOfDay(now), i);
+      const tomorrow = addDays(today, 1);
+      const at = atTime(today, s.dailySummaryTime);
+      if (at <= now) continue;
+      if (hmap.has(ymd(tomorrow)) && s.holidayNotify) continue; // มีแจ้งเตือนวันหยุดแล้ว
+      const classes = inSemester(data, tomorrow) ? classesOn(data, tomorrow) : [];
+      const dueTomorrow = data.tasks.filter((t) => !t.done && ymd(new Date(t.due)) === ymd(tomorrow));
+      if (!classes.length && !dueTomorrow.length) continue;
+      const parts: string[] = [];
+      if (classes.length) {
+        parts.push(
+          `${classes.length} คาบ เริ่ม ${classes[0].session.start}: ` +
+            classes.map((c) => c.subject.code || c.subject.name).join(', '),
+        );
+      }
+      if (dueTomorrow.length) parts.push(`กำหนดส่ง/สอบ ${dueTomorrow.length} รายการ: ${dueTomorrow.map((t) => t.title).join(', ')}`);
+      out.push(
+        dateReq(`summary:${ymd(tomorrow)}`, at, {
+          title: `🌙 พรุ่งนี้ (${DAY_NAMES_TH[tomorrow.getDay()]})`,
+          body: parts.join('\n'),
+          data: { type: 'summary' },
+        }, CHANNEL.holiday),
+      );
+    }
+  }
+
+  return out;
+}
+
+let queue: Promise<number> = Promise.resolve(0);
+
+/** ลบและตั้งการแจ้งเตือนใหม่ทั้งหมดตามข้อมูลปัจจุบัน คืนค่าจำนวนที่ตั้งไว้ */
+export function rescheduleAll(data: AppData & { dismissedAlarms: string[] }): Promise<number> {
+  queue = queue.then(() => doReschedule(data)).catch((e) => {
+    console.warn('reschedule failed', e);
+    return 0;
+  });
+  return queue;
+}
+
+async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Promise<number> {
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) return 0;
+
+  const existing = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    existing
+      .filter((n) => n.identifier.startsWith(MANAGED))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+
+  const now = new Date();
+  const limit = Platform.OS === 'ios' ? IOS_LIMIT : ANDROID_LIMIT;
+  const ephemeralCount = existing.filter((n) => n.identifier.startsWith(EPHEMERAL)).length;
+  const { weekly, dated: alarmDated } = buildAlarmRequests(data, now);
+  const others = buildOtherRequests(data, now);
+
+  // นาฬิกาปลุกสำคัญที่สุด ที่เหลือเรียงตามเวลาที่ใกล้ที่สุดก่อน
+  let budget = limit - ephemeralCount;
+  const chosen: Notifications.NotificationRequestInput[] = [];
+  for (const w of weekly) if (budget-- > 0) chosen.push(w);
+  const sortedAlarms = alarmDated.sort((a, b) => a.at - b.at);
+  for (const a of sortedAlarms) if (budget-- > 0) chosen.push(stripAt(a));
+  const sortedOthers = others.sort((a, b) => a.at - b.at);
+  for (const o of sortedOthers) if (budget-- > 0) chosen.push(stripAt(o));
+
+  for (const req of chosen) {
+    try {
+      await Notifications.scheduleNotificationAsync(req);
+    } catch (e) {
+      console.warn('schedule failed', req.identifier, e);
+    }
+  }
+  return chosen.length;
+}
+
+function stripAt({ at: _at, ...rest }: Req): Notifications.NotificationRequestInput {
+  return rest;
+}
+
+/** ยกเลิกการปลุกซ้ำของรอบนี้ (key จาก occurrenceKey) หลังผู้ใช้กดปิด */
+export async function cancelAlarmRepeats(alarmId: string, key?: string) {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  if (key) {
+    const prefix = `${MANAGED}alarm:${alarmId}:${key}:`;
+    await Promise.all(
+      all
+        .filter((n) => n.identifier.startsWith(prefix))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    );
+  }
+  await cancelEphemeral(`snooze:${alarmId}`);
+  try {
+    const shown = await Notifications.getPresentedNotificationsAsync();
+    await Promise.all(
+      shown
+        .filter((n) => n.request.content.data?.alarmId === alarmId)
+        .map((n) => Notifications.dismissNotificationAsync(n.request.identifier)),
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export async function scheduleSnooze(alarm: Alarm) {
+  const at = new Date(Date.now() + alarm.snoozeMin * 60000);
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${EPHEMERAL}snooze:${alarm.id}:${at.getTime()}`,
+    content: { ...alarmContent(alarm), title: `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (เลื่อนปลุก)` },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: at,
+      channelId: CHANNEL.alarm,
+      delivery: 'alarmClock',
+    },
+  });
+  return at;
+}
+
+export async function scheduleFocusEnd(at: Date, title: string, body: string) {
+  await cancelEphemeral('focus');
+  await Notifications.scheduleNotificationAsync({
+    identifier: `${EPHEMERAL}focus:${at.getTime()}`,
+    content: { title, body, sound: true, data: { type: 'focus' } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: CHANNEL.task },
+  });
+}
+
+export async function cancelEphemeral(prefix: string) {
+  const all = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    all
+      .filter((n) => n.identifier.startsWith(EPHEMERAL + prefix))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+}
+
+export async function sendTestNotification() {
+  await Notifications.scheduleNotificationAsync({
+    content: { title: '✅ ทดสอบการแจ้งเตือน', body: 'ถ้าเห็นข้อความนี้ แปลว่าการแจ้งเตือนทำงานปกติ', sound: true },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL.class },
+  });
+}

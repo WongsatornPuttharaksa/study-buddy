@@ -1,0 +1,113 @@
+/** 0 = อาทิตย์ ... 6 = เสาร์ (เหมือน Date.getDay()) */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** เวลาในรูปแบบ "HH:MM" (24 ชม.) */
+export type HHMM = string;
+
+/** วันที่ในรูปแบบ "YYYY-MM-DD" (เวลาท้องถิ่น) */
+export type YMD = string;
+
+export interface Subject {
+  id: string;
+  name: string;
+  code?: string;
+  teacher?: string;
+  room?: string;
+  color: string;
+  /** ลิงก์เรียนออนไลน์ เช่น Zoom / Google Meet */
+  link?: string;
+  note?: string;
+}
+
+export interface ClassSession {
+  id: string;
+  subjectId: string;
+  day: Weekday;
+  start: HHMM;
+  end: HHMM;
+  /** ถ้าห้องของคาบนี้ต่างจากห้องหลักของวิชา */
+  room?: string;
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  subjectId?: string;
+  color: string;
+  pinned: boolean;
+  /** ISO datetime ถ้าต้องการให้เตือน */
+  remindAt?: string;
+  checklist: { id: string; text: string; done: boolean }[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TaskKind = 'homework' | 'exam' | 'project' | 'other';
+
+export interface Task {
+  id: string;
+  title: string;
+  kind: TaskKind;
+  subjectId?: string;
+  /** ISO datetime กำหนดส่ง / วันสอบ */
+  due: string;
+  /** เตือนก่อนกี่นาที (หลายค่าได้) */
+  remindBefore: number[];
+  done: boolean;
+  detail?: string;
+}
+
+export type AlarmMode = 'fixed' | 'smart';
+
+export interface Alarm {
+  id: string;
+  label: string;
+  enabled: boolean;
+  mode: AlarmMode;
+  /** สำหรับ mode fixed */
+  time: HHMM;
+  /** สำหรับ mode smart: ปลุกก่อนคาบแรกของวันกี่นาที */
+  smartOffsetMin: number;
+  /** วันที่ให้ปลุก ถ้าว่าง = ปลุกครั้งเดียว (เฉพาะ fixed) */
+  days: Weekday[];
+  /** ไม่ปลุกในวันหยุดนักขัตฤกษ์ / วันหยุดที่เพิ่มเอง */
+  skipHolidays: boolean;
+  snoozeMin: number;
+  /** ต้องแก้โจทย์เลขก่อนปิดปลุก (กันกดปิดแล้วหลับต่อ) */
+  challenge: boolean;
+}
+
+export interface Holiday {
+  date: YMD;
+  name: string;
+  kind: 'public' | 'custom';
+}
+
+export interface FocusLog {
+  id: string;
+  date: YMD;
+  minutes: number;
+  subjectId?: string;
+}
+
+export interface Settings {
+  classReminderMin: number;
+  /** เตือนอีกครั้งเมื่อคาบเริ่ม */
+  remindAtStart: boolean;
+  /** ไม่เตือนคาบเรียนในวันหยุด */
+  skipClassOnHoliday: boolean;
+  holidayNotify: boolean;
+  /** เตือนวันหยุดล่วงหน้า (เวลาเย็นวันก่อน) */
+  holidayNotifyTime: HHMM;
+  /** สรุปตารางเรียนของพรุ่งนี้ทุกคืน */
+  dailySummary: boolean;
+  dailySummaryTime: HHMM;
+  semesterStart?: YMD;
+  semesterEnd?: YMD;
+  ocrApiKey?: string;
+  focusMinutes: number;
+  breakMinutes: number;
+  haptics: boolean;
+  onboarded: boolean;
+}

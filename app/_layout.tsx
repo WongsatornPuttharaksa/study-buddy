@@ -1,0 +1,176 @@
+import * as Notifications from 'expo-notifications';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import {
+  configureNotificationHandler,
+  ensurePermission,
+  rescheduleAll,
+  scheduleSnooze,
+  setupChannelsAndCategories,
+} from '@/src/services/notifications';
+import { ringState } from '@/src/services/ringState';
+import { useApp } from '@/src/store';
+import { useTheme } from '@/src/theme';
+
+export { ErrorBoundary } from 'expo-router';
+
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotificationHandler();
+
+function useHydrated() {
+  const [hydrated, setHydrated] = useState(useApp.persist.hasHydrated());
+  useEffect(() => {
+    const unsub = useApp.persist.onFinishHydration(() => setHydrated(true));
+    setHydrated(useApp.persist.hasHydrated());
+    return unsub;
+  }, []);
+  return hydrated;
+}
+
+function reschedule() {
+  return rescheduleAll(useApp.getState());
+}
+
+async function handleResponse(response: Notifications.NotificationResponse) {
+  const data = response.notification.request.content.data as Record<string, string | undefined>;
+  const action = response.actionIdentifier;
+  const state = useApp.getState();
+
+  if (data?.type === 'alarm' && data.alarmId) {
+    const alarm = state.alarms.find((a) => a.id === data.alarmId);
+    if (action === 'snooze' && alarm) {
+      await scheduleSnooze(alarm);
+      return;
+    }
+    if (ringState.activeAlarmId === data.alarmId && action !== 'stop') return;
+    router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId, stop: action === 'stop' ? '1' : '' } });
+    return;
+  }
+  if (data?.type === 'task' && data.taskId) {
+    if (action === 'done') {
+      const task = state.tasks.find((t) => t.id === data.taskId);
+      if (task && !task.done) state.toggleTask(task.id);
+      return;
+    }
+    router.push({ pathname: '/task/[id]', params: { id: data.taskId } });
+    return;
+  }
+  if (data?.type === 'note' && data.noteId) {
+    router.push({ pathname: '/note/[id]', params: { id: data.noteId } });
+    return;
+  }
+  if (data?.type === 'holiday') {
+    router.push('/holidays');
+    return;
+  }
+  if (data?.type === 'focus') {
+    router.push('/focus');
+  }
+}
+
+export default function RootLayout() {
+  const hydrated = useHydrated();
+  const t = useTheme();
+  const handled = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    SplashScreen.hideAsync().catch(() => undefined);
+
+    (async () => {
+      await setupChannelsAndCategories();
+      if (useApp.getState().settings.onboarded) await ensurePermission();
+      await reschedule();
+    })();
+
+    if (!useApp.getState().settings.onboarded) {
+      setTimeout(() => router.push('/welcome'), 50);
+    }
+
+    // ตั้งการแจ้งเตือนใหม่ทุกครั้งที่ข้อมูลเปลี่ยน (หน่วงเวลาเล็กน้อยเพื่อรวมการแก้ไขหลายครั้ง)
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubStore = useApp.subscribe((state, prev) => {
+      if (
+        state.subjects === prev.subjects &&
+        state.sessions === prev.sessions &&
+        state.tasks === prev.tasks &&
+        state.notes === prev.notes &&
+        state.alarms === prev.alarms &&
+        state.customHolidays === prev.customHolidays &&
+        state.disabledHolidays === prev.disabledHolidays &&
+        state.settings === prev.settings &&
+        state.dismissedAlarms === prev.dismissedAlarms
+      ) {
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(reschedule, 700);
+    });
+
+    // เมื่อกลับเข้าแอป: เลื่อนหน้าต่างการแจ้งเตือนล่วงหน้าออกไปอีก
+    const appSub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') reschedule();
+    });
+
+    // แตะแจ้งเตือน / กดปุ่มในแจ้งเตือน
+    const respSub = Notifications.addNotificationResponseReceivedListener((r) => {
+      handled.current = r.notification.request.identifier + r.actionIdentifier;
+      handleResponse(r);
+    });
+    // เปิดแอปจากแจ้งเตือนตอนแอปปิดอยู่
+    const last = Notifications.getLastNotificationResponse();
+    if (last && handled.current !== last.notification.request.identifier + last.actionIdentifier) {
+      handled.current = last.notification.request.identifier + last.actionIdentifier;
+      setTimeout(() => handleResponse(last), 300);
+      Notifications.clearLastNotificationResponse();
+    }
+
+    // ปลุกดังตอนเปิดแอปอยู่ => เปิดหน้าปลุกเต็มจอ
+    const recvSub = Notifications.addNotificationReceivedListener((n) => {
+      const data = n.request.content.data as Record<string, string | undefined>;
+      if (data?.type === 'alarm' && data.alarmId && !ringState.activeAlarmId) {
+        router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId } });
+      }
+    });
+
+    return () => {
+      clearTimeout(timer);
+      unsubStore();
+      appSub.remove();
+      respSub.remove();
+      recvSub.remove();
+    };
+  }, [hydrated]);
+
+  if (!hydrated) return null;
+
+  const navTheme = t.dark
+    ? { ...DarkTheme, colors: { ...DarkTheme.colors, background: t.bg, card: t.card, primary: t.primary, text: t.text, border: t.border } }
+    : { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: t.bg, card: t.card, primary: t.primary, text: t.text, border: t.border } };
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider value={navTheme}>
+        <StatusBar style={t.dark ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontWeight: '700' } }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="subject/[id]" options={{ title: 'รายวิชา', presentation: 'modal' }} />
+          <Stack.Screen name="import" options={{ title: 'นำเข้าตารางเรียน', presentation: 'modal' }} />
+          <Stack.Screen name="note/[id]" options={{ title: 'โน้ต', presentation: 'modal' }} />
+          <Stack.Screen name="task/[id]" options={{ title: 'งาน / สอบ', presentation: 'modal' }} />
+          <Stack.Screen name="alarm/[id]" options={{ title: 'ตั้งปลุก', presentation: 'modal' }} />
+          <Stack.Screen name="holidays" options={{ title: 'วันหยุด' }} />
+          <Stack.Screen name="focus" options={{ title: 'โหมดโฟกัส' }} />
+          <Stack.Screen name="settings" options={{ title: 'ตั้งค่า' }} />
+          <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="alarm-ring" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+        </Stack>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

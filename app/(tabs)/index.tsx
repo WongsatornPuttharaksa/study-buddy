@@ -1,0 +1,274 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Badge, Button, Card, EmptyState, ProgressBar, Screen, SectionTitle, T } from '@/src/components/ui';
+import { useNow } from '@/src/hooks';
+import { getActiveHolidays, useApp } from '@/src/store';
+import { tint, useTheme } from '@/src/theme';
+import { classesOn, holidaysOn, inSemester, nextAlarmTime, nowAndNext } from '@/src/utils/schedule';
+import {
+  addDays,
+  DAY_COLORS,
+  DAY_NAMES_TH,
+  daysBetween,
+  formatDuration,
+  formatThaiDate,
+  formatTime,
+  greeting,
+  parseYMD,
+  relativeFromNow,
+  startOfDay,
+  ymd,
+} from '@/src/utils/time';
+
+export default function TodayScreen() {
+  const t = useTheme();
+  const now = useNow(20000);
+  const state = useApp();
+  const today = startOfDay(now);
+  const holidaysToday = holidaysOn(state, today);
+  const isOff = holidaysToday.length > 0 && state.settings.skipClassOnHoliday;
+  const todays = inSemester(state, today) && !isOff ? classesOn(state, today) : [];
+  const { current, next } = nowAndNext(state, now);
+
+  const upcomingTasks = state.tasks
+    .filter((x) => !x.done && new Date(x.due).getTime() > now.getTime() - 86400000)
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 4);
+  const nextHoliday = getActiveHolidays(state).find((h) => parseYMD(h.date) > today);
+  const nextAlarm = state.alarms
+    .map((a) => ({ a, at: nextAlarmTime(state, a, now) }))
+    .filter((x): x is { a: (typeof state.alarms)[number]; at: Date } => !!x.at)
+    .sort((x, y) => x.at.getTime() - y.at.getTime())[0];
+  const focusToday = state.focusLogs.filter((f) => f.date === ymd(now)).reduce((s, f) => s + f.minutes, 0);
+  const pinned = state.notes.filter((n) => n.pinned);
+  const subjects = new Map(state.subjects.map((s) => [s.id, s]));
+
+  return (
+    <Screen>
+      <View style={[styles.hero, { backgroundColor: t.primary }]}>
+        <T size={14} color="#ffffffcc">{greeting(now)}</T>
+        <T size={24} weight="800" color="#fff">
+          วัน{DAY_NAMES_TH[now.getDay()]}
+        </T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={[styles.dayDot, { backgroundColor: DAY_COLORS[now.getDay()] }]} />
+          <T color="#ffffffdd">{formatThaiDate(now, { long: true })}</T>
+        </View>
+        <View style={styles.heroStats}>
+          <HeroStat icon="book-outline" label="คาบวันนี้" value={String(todays.length)} />
+          <HeroStat icon="checkbox-outline" label="งานค้าง" value={String(state.tasks.filter((x) => !x.done).length)} />
+          <HeroStat icon="flame-outline" label="โฟกัสวันนี้" value={`${focusToday}น.`} />
+        </View>
+      </View>
+
+      {holidaysToday.length > 0 && (
+        <Card style={{ backgroundColor: tint(t.holiday, 0.14), borderColor: tint(t.holiday, 0.4) }}>
+          <T weight="800" color={t.holiday}>🎉 วันนี้วันหยุด</T>
+          <T>{holidaysToday.map((h) => h.name).join(' • ')}</T>
+          {isOff && <T sub size={13}>ไม่มีการแจ้งเตือนคาบเรียนวันนี้ พักผ่อนให้เต็มที่!</T>}
+        </Card>
+      )}
+
+      {current && (
+        <Card accent={current.subject.color} onPress={() => router.push({ pathname: '/subject/[id]', params: { id: current.subject.id } })}>
+          <View style={styles.rowBetween}>
+            <Badge label="● กำลังเรียน" color={t.success} />
+            <T sub size={13}>เหลืออีก {formatDuration(Math.ceil((current.end.getTime() - now.getTime()) / 60000))}</T>
+          </View>
+          <T size={20} weight="800">{current.subject.name}</T>
+          <T sub>
+            {current.session.start}–{current.session.end}
+            {current.room ? ` • ห้อง ${current.room}` : ''}
+            {current.subject.teacher ? ` • ${current.subject.teacher}` : ''}
+          </T>
+          <ProgressBar
+            color={current.subject.color}
+            value={(now.getTime() - current.start.getTime()) / (current.end.getTime() - current.start.getTime())}
+          />
+          {current.subject.link ? (
+            <Button small variant="soft" icon="videocam-outline" title="เข้าห้องเรียนออนไลน์" onPress={() => Linking.openURL(current.subject.link!)} />
+          ) : null}
+        </Card>
+      )}
+
+      {next ? (
+        <Card accent={next.subject.color} onPress={() => router.push({ pathname: '/subject/[id]', params: { id: next.subject.id } })}>
+          <View style={styles.rowBetween}>
+            <Badge label="คาบถัดไป" color={t.primary} />
+            <T weight="700" color={t.primary}>{relativeFromNow(next.start, now)}</T>
+          </View>
+          <T size={18} weight="800">{next.subject.name}</T>
+          <T sub>
+            {daysBetween(now, next.start) > 0 ? `วัน${DAY_NAMES_TH[next.start.getDay()]} ` : ''}
+            {next.session.start}–{next.session.end}
+            {next.room ? ` • ห้อง ${next.room}` : ''}
+          </T>
+        </Card>
+      ) : (
+        !current &&
+        state.subjects.length === 0 && (
+          <Card>
+            <EmptyState
+              icon="calendar-outline"
+              title="ยังไม่มีตารางเรียน"
+              subtitle="ถ่ายรูปตารางเรียน หรือเพิ่มวิชาเองก็ได้"
+              action={
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Button icon="camera-outline" title="นำเข้าจากรูป" onPress={() => router.push('/import')} />
+                  <Button variant="soft" icon="add" title="เพิ่มเอง" onPress={() => router.push({ pathname: '/subject/[id]', params: { id: 'new' } })} />
+                </View>
+              }
+            />
+          </Card>
+        )
+      )}
+
+      {todays.length > 0 && (
+        <>
+          <SectionTitle title="ตารางวันนี้" />
+          <Card style={{ gap: 0 }}>
+            {todays.map((c, i) => {
+              const past = c.end <= now;
+              const live = c.start <= now && c.end > now;
+              return (
+                <Pressable
+                  key={c.session.id}
+                  onPress={() => router.push({ pathname: '/subject/[id]', params: { id: c.subject.id } })}
+                  style={[styles.timelineRow, { opacity: past ? 0.45 : 1 }]}
+                >
+                  <View style={{ width: 52 }}>
+                    <T weight="700" size={14}>{c.session.start}</T>
+                    <T sub size={12}>{c.session.end}</T>
+                  </View>
+                  <View style={styles.timelineDotCol}>
+                    <View style={[styles.timelineDot, { backgroundColor: c.subject.color, transform: [{ scale: live ? 1.4 : 1 }] }]} />
+                    {i < todays.length - 1 && <View style={[styles.timelineLine, { backgroundColor: t.border }]} />}
+                  </View>
+                  <View style={{ flex: 1, paddingBottom: 14 }}>
+                    <T weight="700" numberOfLines={1}>
+                      {c.subject.code ? `${c.subject.code} ` : ''}{c.subject.name}
+                    </T>
+                    <T sub size={13} numberOfLines={1}>
+                      {[c.room && `ห้อง ${c.room}`, c.subject.teacher].filter(Boolean).join(' • ') || '—'}
+                    </T>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      )}
+
+      <SectionTitle
+        title="งานที่ต้องส่ง / สอบ"
+        action={<Button small variant="ghost" icon="add" title="เพิ่ม" onPress={() => router.push({ pathname: '/task/[id]', params: { id: 'new' } })} />}
+      />
+      {upcomingTasks.length === 0 ? (
+        <Card>
+          <T sub>ไม่มีงานค้าง เยี่ยมมาก! 🎉</T>
+        </Card>
+      ) : (
+        upcomingTasks.map((task) => {
+          const due = new Date(task.due);
+          const subj = task.subjectId ? subjects.get(task.subjectId) : undefined;
+          const overdue = due < now;
+          const urgent = !overdue && due.getTime() - now.getTime() < 86400000;
+          return (
+            <Card key={task.id} accent={subj?.color ?? t.sub} onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}>
+              <View style={styles.rowBetween}>
+                <T weight="700" style={{ flex: 1 }} numberOfLines={1}>
+                  {task.kind === 'exam' ? '📝 ' : task.kind === 'project' ? '🧩 ' : '📌 '}
+                  {task.title}
+                </T>
+                <Badge label={relativeFromNow(due, now)} color={overdue ? t.danger : urgent ? t.warning : t.primary} />
+              </View>
+              <T sub size={13}>
+                {subj ? `${subj.name} • ` : ''}
+                {formatThaiDate(due, { weekday: true })} {formatTime(due)}
+              </T>
+            </Card>
+          );
+        })
+      )}
+
+      {pinned.length > 0 && (
+        <>
+          <SectionTitle title="📌 โน้ตที่ปักหมุด" />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {pinned.map((n) => (
+              <Pressable
+                key={n.id}
+                onPress={() => router.push({ pathname: '/note/[id]', params: { id: n.id } })}
+                style={[styles.noteCard, { backgroundColor: t.dark ? tint(n.color, 0.25) : n.color }]}
+              >
+                <T weight="700" numberOfLines={1} color={t.dark ? t.text : '#1C1C28'}>{n.title || 'ไม่มีชื่อ'}</T>
+                <T size={13} numberOfLines={4} color={t.dark ? t.sub : '#45455A'}>
+                  {n.body || n.checklist.map((c) => `${c.done ? '☑' : '☐'} ${c.text}`).join('\n')}
+                </T>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Card style={{ flex: 1 }} onPress={() => router.push('/holidays')}>
+          <Ionicons name="sparkles-outline" size={20} color={t.holiday} />
+          <T size={12} sub>วันหยุดถัดไป</T>
+          {nextHoliday ? (
+            <>
+              <T weight="700" numberOfLines={2}>{nextHoliday.name}</T>
+              <T size={12} color={t.holiday}>
+                {formatThaiDate(parseYMD(nextHoliday.date))} • {relativeFromNow(parseYMD(nextHoliday.date), today)}
+              </T>
+            </>
+          ) : (
+            <T weight="700">—</T>
+          )}
+        </Card>
+        <Card style={{ flex: 1 }} onPress={() => router.push('/alarms')}>
+          <Ionicons name="alarm-outline" size={20} color={t.warning} />
+          <T size={12} sub>ปลุกครั้งถัดไป</T>
+          {nextAlarm ? (
+            <>
+              <T weight="800" size={20}>{formatTime(nextAlarm.at)}</T>
+              <T size={12} sub numberOfLines={1}>
+                {ymd(nextAlarm.at) === ymd(now) ? 'วันนี้' : ymd(nextAlarm.at) === ymd(addDays(now, 1)) ? 'พรุ่งนี้' : `วัน${DAY_NAMES_TH[nextAlarm.at.getDay()]}`}
+                {nextAlarm.a.label ? ` • ${nextAlarm.a.label}` : ''}
+              </T>
+            </>
+          ) : (
+            <T weight="700">ยังไม่ได้ตั้ง</T>
+          )}
+        </Card>
+      </View>
+
+      <Button icon="timer-outline" title="เริ่มโหมดโฟกัส (Pomodoro)" variant="soft" onPress={() => router.push('/focus')} />
+    </Screen>
+  );
+}
+
+function HeroStat({ icon, label, value }: { icon: 'book-outline' | 'checkbox-outline' | 'flame-outline'; label: string; value: string }) {
+  return (
+    <View style={styles.heroStat}>
+      <Ionicons name={icon} size={16} color="#fff" />
+      <T weight="800" size={18} color="#fff">{value}</T>
+      <T size={11} color="#ffffffcc">{label}</T>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: 24, padding: 18, gap: 4 },
+  heroStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  heroStat: { flex: 1, backgroundColor: '#ffffff22', borderRadius: 14, padding: 10, gap: 2 },
+  dayDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: '#fff' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  timelineRow: { flexDirection: 'row', gap: 10 },
+  timelineDotCol: { alignItems: 'center', width: 14, paddingTop: 4 },
+  timelineDot: { width: 12, height: 12, borderRadius: 6 },
+  timelineLine: { width: 2, flex: 1, marginTop: 2 },
+  noteCard: { width: 170, minHeight: 110, borderRadius: 16, padding: 12, gap: 4 },
+});

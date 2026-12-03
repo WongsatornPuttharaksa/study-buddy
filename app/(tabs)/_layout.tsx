@@ -1,0 +1,34 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs } from 'expo-router';
+
+import type { IconName } from '@/src/components/ui';
+import { useTheme } from '@/src/theme';
+
+const icon =
+  (name: IconName, active: IconName) =>
+  ({ color, focused, size }: { color: string; focused: boolean; size: number }) => (
+    <Ionicons name={focused ? active : name} color={color} size={size} />
+  );
+
+export default function TabLayout() {
+  const t = useTheme();
+  return (
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: t.primary,
+        tabBarInactiveTintColor: t.sub,
+        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
+        headerStyle: { backgroundColor: t.bg },
+        headerShadowVisible: false,
+        headerTitleStyle: { fontWeight: '800', fontSize: 20 },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: 'วันนี้', tabBarIcon: icon('today-outline', 'today') }} />
+      <Tabs.Screen name="timetable" options={{ title: 'ตารางเรียน', tabBarIcon: icon('grid-outline', 'grid') }} />
+      <Tabs.Screen name="notes" options={{ title: 'งาน & โน้ต', tabBarIcon: icon('document-text-outline', 'document-text') }} />
+      <Tabs.Screen name="alarms" options={{ title: 'ปลุก', tabBarIcon: icon('alarm-outline', 'alarm') }} />
+      <Tabs.Screen name="more" options={{ title: 'เพิ่มเติม', tabBarIcon: icon('apps-outline', 'apps') }} />
+    </Tabs>
+  );
+}
