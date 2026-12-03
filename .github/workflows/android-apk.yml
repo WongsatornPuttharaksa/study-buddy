@@ -1,0 +1,73 @@
+name: Build Android APK
+
+# กด "Run workflow" ในแท็บ Actions หรือ push tag เช่น v1.0.1
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: 1
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+
+      # ถ้าตั้ง secret ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD (+ ANDROID_KEY_ALIAS) ไว้
+      # จะเซ็นด้วยกุญแจของคุณ ไม่อย่างนั้นใช้กุญแจมาตรฐานของ template
+      - name: Sign with your own keystore (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          APKSIGNER=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" sign --ks release.keystore --ks-pass env:KEYSTORE_PASS \
+            --ks-key-alias "${KEY_ALIAS:-studybuddy}" android/app/build/outputs/apk/release/app-release.apk
+          rm release.keystore
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk StudyBuddy-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StudyBuddy-apk
+          path: StudyBuddy-${{ github.run_number }}.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('android-build-{0}', github.run_number) }}
+          name: StudyBuddy Android (build ${{ github.run_number }})
+          body: |
+            ดาวน์โหลดไฟล์ .apk ด้านล่างบนมือถือ Android แล้วกดติดตั้ง
+            (ครั้งแรกต้องอนุญาต "ติดตั้งแอปจากแหล่งที่ไม่รู้จัก" ให้เบราว์เซอร์)
+          files: StudyBuddy-${{ github.run_number }}.apk
