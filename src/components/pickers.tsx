@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, haptic, T } from '@/src/components/ui';
@@ -55,7 +55,7 @@ export function TimeField({ label, value, onChange }: { label?: string; value: H
   const [open, setOpen] = useState(false);
   const [h, setH] = useState(Number(value.split(':')[0]));
   const [m, setM] = useState(Number(value.split(':')[1]));
-  const hourRef = useRef<ScrollView>(null);
+  const hourRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     if (open) {

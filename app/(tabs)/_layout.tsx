@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router';
+import type { ColorValue } from 'react-native';
 
 import type { IconName } from '@/src/components/ui';
 import { useTheme } from '@/src/theme';
 
 const icon =
   (name: IconName, active: IconName) =>
-  ({ color, focused, size }: { color: string; focused: boolean; size: number }) => (
-    <Ionicons name={focused ? active : name} color={color} size={size} />
+  ({ color, focused, size }: { color: ColorValue; focused: boolean; size: number }) => (
+    <Ionicons name={focused ? active : name} color={color as string} size={size} />
   );
 
 export default function TabLayout() {
