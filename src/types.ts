@@ -29,6 +29,13 @@ export interface ClassSession {
   room?: string;
 }
 
+/** ยกคลาสเฉพาะวัน (อาจารย์ไม่สอน ฯลฯ) */
+export interface ClassException {
+  sessionId: string;
+  date: YMD;
+  reason: string;
+}
+
 export interface Note {
   id: string;
   title: string;

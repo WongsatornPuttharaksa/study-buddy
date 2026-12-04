@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { THAI_PUBLIC_HOLIDAYS } from '@/src/data/thaiHolidays';
 import type {
+  ClassException,
   Activity,
   ActivityLog,
   Alarm,
@@ -48,6 +49,7 @@ export interface AppData {
   notes: Note[];
   tasks: Task[];
   alarms: Alarm[];
+  classExceptions: ClassException[];
   activities: Activity[];
   activityLogs: ActivityLog[];
   customHolidays: Holiday[];
@@ -74,6 +76,8 @@ interface AppState extends AppData {
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
 
+  cancelClass: (sessionId: string, date: YMD, reason: string) => void;
+  restoreClass: (sessionId: string, date: YMD) => void;
   saveActivity: (a: Activity) => void;
   deleteActivity: (id: string) => void;
   saveLog: (l: ActivityLog) => void;
@@ -99,6 +103,7 @@ const EMPTY: AppData = {
   notes: [],
   tasks: [],
   alarms: [],
+  classExceptions: [],
   activities: [],
   activityLogs: [],
   customHolidays: [],
@@ -130,6 +135,7 @@ export const useApp = create<AppState>()(
         set((s) => ({
           subjects: s.subjects.filter((x) => x.id !== id),
           sessions: s.sessions.filter((x) => x.subjectId !== id),
+          classExceptions: s.classExceptions.filter((e) => s.sessions.some((x) => x.id === e.sessionId && x.subjectId !== id)),
           notes: s.notes.map((n) => (n.subjectId === id ? { ...n, subjectId: undefined } : n)),
           tasks: s.tasks.map((t) => (t.subjectId === id ? { ...t, subjectId: undefined } : t)),
         })),
@@ -174,6 +180,18 @@ export const useApp = create<AppState>()(
       toggleTask: (id) =>
         set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) })),
 
+      cancelClass: (sessionId, date, reason) =>
+        set((s) => {
+          const cutoff = ymd(new Date(Date.now() - 60 * 86400000));
+          return {
+            classExceptions: [
+              ...s.classExceptions.filter((e) => e.date >= cutoff && !(e.sessionId === sessionId && e.date === date)),
+              { sessionId, date, reason },
+            ],
+          };
+        }),
+      restoreClass: (sessionId, date) =>
+        set((s) => ({ classExceptions: s.classExceptions.filter((e) => !(e.sessionId === sessionId && e.date === date)) })),
       saveActivity: (a) => set((s) => ({ activities: upsert(s.activities, a) })),
       deleteActivity: (id) =>
         set((s) => ({
@@ -232,6 +250,7 @@ export const useApp = create<AppState>()(
         notes: s.notes,
         tasks: s.tasks,
         alarms: s.alarms,
+        classExceptions: s.classExceptions,
         activities: s.activities,
         activityLogs: s.activityLogs,
         customHolidays: s.customHolidays,

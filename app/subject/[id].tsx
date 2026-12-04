@@ -146,6 +146,15 @@ export default function SubjectEditor() {
           </View>
           <Field value={s.room ?? ''} onChangeText={(v) => setSession(s.id, { room: v || undefined })} placeholder="ห้องของคาบนี้ (ถ้าต่างจากห้องหลัก)" />
           {conflicts.has(s.id) && <T size={12} color={t.warning}>⚠️ เวลาชนกับคาบอื่น</T>}
+          {!isNew && allSessions.some((x) => x.id === s.id) && (
+            <Button
+              small
+              variant="ghost"
+              icon="close-circle-outline"
+              title="ยกคลาส / งดเรียนบางวัน"
+              onPress={() => router.push({ pathname: '/class-cancel', params: { sessionId: s.id } })}
+            />
+          )}
         </Card>
       ))}
 

@@ -6,7 +6,7 @@ import { subjectLabel } from '@/src/utils/subject';
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
-import { activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
+import { activeClassesOn, activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
 import {
   addDays,
   atTime,
@@ -88,6 +88,13 @@ export async function setupChannelsAndCategories() {
       { identifier: 'snooze', buttonTitle: '😴 เลื่อนปลุก', options: { opensAppToForeground: true } },
       { identifier: 'stop', buttonTitle: 'ปิดปลุก', options: { opensAppToForeground: true, isDestructive: true } },
     ]);
+    await Notifications.setNotificationCategoryAsync('class', [
+      { identifier: 'cancel-class', buttonTitle: '🚫 ยกคลาส / อาจารย์ไม่สอน', options: { opensAppToForeground: false } },
+    ]);
+    await Notifications.setNotificationCategoryAsync('class-alarm', [
+      { identifier: 'stop', buttonTitle: 'ปิดปลุก', options: { opensAppToForeground: true } },
+      { identifier: 'cancel-class', buttonTitle: '🚫 ยกคลาส', options: { opensAppToForeground: false, isDestructive: true } },
+    ]);
     await Notifications.setNotificationCategoryAsync('task', [
       { identifier: 'done', buttonTitle: '✅ ทำเสร็จแล้ว', options: { opensAppToForeground: true } },
     ]);
@@ -160,27 +167,42 @@ export function alarmContent(alarm: Alarm, repeat = 0, key?: string): Notificati
 }
 
 /** เนื้อหาแจ้งเตือนแบบนาฬิกาปลุกสำหรับกิจกรรม/คาบเรียน */
-function ringContent(ringId: string, title: string, body: string, repeat: number, key: string): Notifications.NotificationContentInput {
+function ringContent(
+  ringId: string,
+  title: string,
+  body: string,
+  repeat: number,
+  key: string,
+  extra?: Record<string, string>,
+): Notifications.NotificationContentInput {
   return {
     title: repeat ? `⏰ ${title} (ปลุกซ้ำ)` : `⏰ ${title}`,
     body,
     sound: ALARM_SOUND,
-    categoryIdentifier: 'alarm',
+    categoryIdentifier: extra?.sessionId ? 'class-alarm' : 'alarm',
     priority: Notifications.AndroidNotificationPriority.MAX,
     interruptionLevel: 'timeSensitive',
-    data: { type: 'alarm', alarmId: ringId, key },
+    data: { type: 'alarm', alarmId: ringId, key, ...extra },
   };
 }
 
 /** แจ้งเตือนแบบปลุก + ปลุกซ้ำ (ปลุกซ้ำเฉพาะ 3 วันข้างหน้า เพื่อไม่ให้เกินโควตา iOS) */
-function ringRequests(ringId: string, at: Date, title: string, body: string, dayIndex: number, dismissed: Set<string>): Req[] {
+function ringRequests(
+  ringId: string,
+  at: Date,
+  title: string,
+  body: string,
+  dayIndex: number,
+  dismissed: Set<string>,
+  extra?: Record<string, string>,
+): Req[] {
   const key = occurrenceKey(ringId, at);
   if (dismissed.has(key)) return [];
-  const out = [dateReq(`alarm:${ringId}:${key}:0`, at, ringContent(ringId, title, body, 0, key), CHANNEL.alarm, 'alarmClock')];
+  const out = [dateReq(`alarm:${ringId}:${key}:0`, at, ringContent(ringId, title, body, 0, key, extra), CHANNEL.alarm, 'alarmClock')];
   if (dayIndex <= 2) {
     for (let r = 1; r <= ALARM_REPEATS; r++) {
       const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
-      out.push(dateReq(`alarm:${ringId}:${key}:${r}`, rt, ringContent(ringId, title, body, r, key), CHANNEL.alarm, 'alarmClock'));
+      out.push(dateReq(`alarm:${ringId}:${key}:${r}`, rt, ringContent(ringId, title, body, r, key, extra), CHANNEL.alarm, 'alarmClock'));
     }
   }
   return out;
@@ -205,11 +227,16 @@ function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: D
       out.push(...ringRequests(`act:${a.id}`, at, `${a.emoji} ${a.title}`, body, i, dismissed));
     }
     if (s.classAlarmStyle && s.classReminderMin > 0 && inSemester(data, day) && !(s.skipClassOnHoliday && hmap.has(ymd(day)))) {
-      for (const c of classesOn(data, day)) {
+      for (const c of activeClassesOn(data, day)) {
         const at = new Date(c.start.getTime() - s.classReminderMin * 60000);
         if (at <= now) continue;
         const body = `อีก ${s.classReminderMin} นาที • ${c.session.start}–${c.session.end}${c.room ? ` • ห้อง ${c.room}` : ''}`;
-        out.push(...ringRequests(`class:${c.session.id}`, at, subjectLabel(c.subject), body, i, dismissed));
+        out.push(
+          ...ringRequests(`class:${c.session.id}`, at, subjectLabel(c.subject), body, i, dismissed, {
+            sessionId: c.session.id,
+            date: ymd(day),
+          }),
+        );
       }
     }
   }
@@ -281,7 +308,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
     const day = addDays(startOfDay(now), i);
     if (!inSemester(data, day)) continue;
     if (s.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    for (const c of classesOn(data, day)) {
+    for (const c of activeClassesOn(data, day)) {
       const where = c.room ? ` • ห้อง ${c.room}` : '';
       const title = subjectLabel(c.subject);
       const body = `${c.session.start}–${c.session.end}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
@@ -292,7 +319,8 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
             title: `📚 อีก ${s.classReminderMin} นาทีเรียน ${title}`,
             body,
             interruptionLevel: 'timeSensitive',
-            data: { type: 'class', subjectId: c.subject.id },
+            categoryIdentifier: 'class',
+            data: { type: 'class', subjectId: c.subject.id, sessionId: c.session.id, date: ymd(day) },
           }, CHANNEL.class),
         );
       }
@@ -301,7 +329,8 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
           dateReq(`classstart:${c.session.id}:${ymd(day)}`, c.start, {
             title: `🔔 เริ่มเรียน ${title} แล้ว`,
             body,
-            data: { type: 'class', subjectId: c.subject.id },
+            categoryIdentifier: 'class',
+            data: { type: 'class', subjectId: c.subject.id, sessionId: c.session.id, date: ymd(day) },
           }, CHANNEL.class),
         );
       }
@@ -371,7 +400,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       if (!hs) continue;
       const at = atTime(addDays(day, -1), s.holidayNotifyTime);
       if (at <= now) continue;
-      const hasClass = classesOn(data, day).length > 0 && inSemester(data, day);
+      const hasClass = activeClassesOn(data, day).length > 0 && inSemester(data, day);
       out.push(
         dateReq(`holiday:${ymd(day)}`, at, {
           title: `🎉 พรุ่งนี้วันหยุด: ${hs.map((h) => h.name).join(', ')}`,
@@ -392,9 +421,11 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       const at = atTime(today, s.dailySummaryTime);
       if (at <= now) continue;
       if (hmap.has(ymd(tomorrow)) && s.holidayNotify) continue; // มีแจ้งเตือนวันหยุดแล้ว
-      const classes = inSemester(data, tomorrow) ? classesOn(data, tomorrow) : [];
+      const all = inSemester(data, tomorrow) ? classesOn(data, tomorrow) : [];
+      const classes = all.filter((c) => !c.cancelled);
+      const cancelledTomorrow = all.filter((c) => c.cancelled);
       const dueTomorrow = data.tasks.filter((t) => !t.done && ymd(new Date(t.due)) === ymd(tomorrow));
-      if (!classes.length && !dueTomorrow.length) continue;
+      if (!all.length && !dueTomorrow.length) continue;
       const parts: string[] = [];
       if (classes.length) {
         parts.push(
@@ -402,6 +433,10 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
             classes.map((c) => subjectLabel(c.subject)).join(', '),
         );
       }
+      if (cancelledTomorrow.length) {
+        parts.push(`🚫 ยกคลาส: ${cancelledTomorrow.map((c) => subjectLabel(c.subject)).join(', ')}`);
+      }
+      if (!classes.length && cancelledTomorrow.length) parts.unshift('ไม่มีเรียนแล้ว 🎉');
       if (dueTomorrow.length) parts.push(`กำหนดส่ง/สอบ ${dueTomorrow.length} รายการ: ${dueTomorrow.map((t) => t.title).join(', ')}`);
       out.push(
         dateReq(`summary:${ymd(tomorrow)}`, at, {

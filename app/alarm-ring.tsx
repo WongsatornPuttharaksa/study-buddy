@@ -44,6 +44,7 @@ export default function AlarmRing() {
   const params = useLocalSearchParams<{
     alarmId?: string;
     key?: string;
+    date?: string;
     preview?: string;
     label?: string;
     challenge?: string;
@@ -150,6 +151,18 @@ export default function AlarmRing() {
     close();
   };
 
+  const cancelClassNow = async () => {
+    if (finished.current || !alarm || alarm.kind !== 'class') return;
+    finished.current = true;
+    silence();
+    haptic('success');
+    const sessionId = alarm.id.slice('class:'.length);
+    const date = params.date || ymd(new Date());
+    await finishOccurrence();
+    state.cancelClass(sessionId, date, 'ยกคลาส');
+    close();
+  };
+
   // กด "ปิดปลุก" จากแจ้งเตือนโดยตรง
   useEffect(() => {
     if (params.stop === '1' && !needChallenge) stop();
@@ -200,6 +213,11 @@ export default function AlarmRing() {
             />
             {wrong && <T color={tint(fg, 0.85)} size={13}>ผิด ลองข้อใหม่นะ 😜</T>}
           </View>
+        )}
+        {alarm?.kind === 'class' && (
+          <Pressable onPress={cancelClassNow} style={({ pressed }) => [styles.snooze, { backgroundColor: soft }, pressed && { opacity: 0.8 }]}>
+            <T color={fg} weight="800" size={18}>🚫 ยกคลาส / อาจารย์ไม่สอน</T>
+          </Pressable>
         )}
         {(alarm || preview) && (
           <Pressable onPress={snooze} style={({ pressed }) => [styles.snooze, { backgroundColor: soft }, pressed && { opacity: 0.8 }]}>

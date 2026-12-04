@@ -1,6 +1,6 @@
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ActivityLogList, ActivitySchedule } from '@/src/components/ActivityViews';
 import { Badge, Button, Card, EmptyState, IconButton, Screen, Segmented, T } from '@/src/components/ui';
@@ -66,22 +66,6 @@ function ClassTimetable() {
   const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
   const conflicts = useMemo(() => findConflicts(sessions), [sessions]);
 
-  const shareTimetable = () => {
-    const lines: string[] = ['📚 ตารางเรียนของฉัน (StudyBuddy)', ''];
-    for (const d of WEEK_ORDER) {
-      const list = sessions.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start));
-      if (!list.length) continue;
-      lines.push(`วัน${DAY_NAMES_TH[d]}`);
-      for (const s of list) {
-        const subj = subjectMap.get(s.subjectId);
-        if (!subj) continue;
-        const room = s.room || subj.room;
-        lines.push(`  ${s.start}-${s.end} ${subj.code ? subj.code + ' ' : ''}${subj.name}${room ? ` (ห้อง ${room})` : ''}`);
-      }
-      lines.push('');
-    }
-    Share.share({ message: lines.join('\n') });
-  };
 
   if (subjects.length === 0) {
     return (
@@ -92,7 +76,8 @@ function ClassTimetable() {
           subtitle="อัปโหลดรูปตารางเรียน แอปจะอ่านวิชาและเวลาให้อัตโนมัติ หรือจะกรอกเองก็ได้"
           action={
             <View style={{ gap: 8, alignSelf: 'stretch' }}>
-              <Button icon="camera-outline" title="นำเข้าจากรูป / ข้อความ" onPress={() => router.push('/import')} />
+              <Button icon="scan-outline" title="สแกน QR ตารางจากเพื่อน" onPress={() => router.push('/scan')} />
+              <Button variant="soft" icon="camera-outline" title="นำเข้าจากรูป / ข้อความ" onPress={() => router.push('/import')} />
               <Button variant="soft" icon="create-outline" title="เพิ่มวิชาเอง" onPress={() => router.push({ pathname: '/subject/[id]', params: { id: 'new' } })} />
             </View>
           }
@@ -159,8 +144,11 @@ function ClassTimetable() {
         <WeekGrid days={days} sessions={sessions} conflicts={conflicts} />
       )}
 
-      <Button small variant="soft" icon="share-outline" title="แชร์ตารางเรียน" onPress={shareTimetable} />
-      <T sub size={12} style={{ textAlign: 'center' }}>แตะที่วิชาเพื่อแก้ไข • กดปุ่ม 📷 ด้านบนเพื่อนำเข้าเพิ่ม</T>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button style={{ flex: 1 }} small variant="soft" icon="qr-code-outline" title="แชร์ตาราง (QR)" onPress={() => router.push('/share-timetable')} />
+        <Button style={{ flex: 1 }} small variant="soft" icon="scan-outline" title="สแกนจากเพื่อน" onPress={() => router.push('/scan')} />
+      </View>
+      <T sub size={12} style={{ textAlign: 'center' }}>แตะที่วิชาเพื่อแก้ไข • กดค้างเพื่อยกคลาสบางวัน</T>
     </>
   );
 }
@@ -175,6 +163,7 @@ function SessionCard({ session, conflict }: { session: ClassSession; conflict: b
       accent={subj.color}
       style={conflict ? { borderColor: t.warning, borderWidth: 1.5 } : undefined}
       onPress={() => router.push({ pathname: '/subject/[id]', params: { id: subj.id } })}
+      onLongPress={() => router.push({ pathname: '/class-cancel', params: { sessionId: session.id } })}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
         <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{subjectLabel(subj)}</T>

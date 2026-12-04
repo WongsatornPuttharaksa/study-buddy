@@ -61,6 +61,10 @@ export default function MoreScreen() {
         <ListRow icon="sparkles-outline" label="วันหยุดนักขัตฤกษ์ & วันหยุดของฉัน" onPress={() => router.push('/holidays')} color={t.holiday} />
         <Divider />
         <ListRow icon="camera-outline" label="นำเข้าตารางเรียนจากรูป" onPress={() => router.push('/import')} />
+        <Divider />
+        <ListRow icon="qr-code-outline" label="แชร์ตารางเรียนให้เพื่อน (QR)" onPress={() => router.push('/share-timetable')} />
+        <Divider />
+        <ListRow icon="scan-outline" label="สแกนตารางจากเพื่อน" onPress={() => router.push('/scan')} />
       </Card>
 
       <SectionTitle title="ข้อมูล" />

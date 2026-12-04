@@ -9,6 +9,8 @@ export interface ClassItem {
   start: Date;
   end: Date;
   room?: string;
+  /** เหตุผลถ้าคาบนี้ถูกยกคลาสในวันนั้น */
+  cancelled?: string;
 }
 
 export function inSemester(data: Pick<AppData, 'settings'>, date: Date): boolean {
@@ -19,8 +21,13 @@ export function inSemester(data: Pick<AppData, 'settings'>, date: Date): boolean
   return true;
 }
 
+/** คาบเรียนของวันนั้นทั้งหมด (รวมคาบที่ยกคลาส ซึ่งมี cancelled) */
 export function classesOn(data: AppData, date: Date): ClassItem[] {
   const subjects = new Map(data.subjects.map((s) => [s.id, s]));
+  const key = ymd(date);
+  const cancelled = new Map(
+    (data.classExceptions ?? []).filter((e) => e.date === key).map((e) => [e.sessionId, e.reason]),
+  );
   return data.sessions
     .filter((s) => s.day === date.getDay() && subjects.has(s.subjectId))
     .map((session) => {
@@ -31,9 +38,29 @@ export function classesOn(data: AppData, date: Date): ClassItem[] {
         start: atTime(date, session.start),
         end: atTime(date, session.end),
         room: session.room || subject.room,
+        cancelled: cancelled.get(session.id),
       };
     })
     .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+/** เฉพาะคาบที่ยังเรียนจริง (ไม่ได้ยกคลาส) */
+export function activeClassesOn(data: AppData, date: Date): ClassItem[] {
+  return classesOn(data, date).filter((c) => !c.cancelled);
+}
+
+/** วันที่จะมีคาบนี้ครั้งถัด ๆ ไป (ข้ามวันหยุดตามที่ตั้งไว้) */
+export function upcomingDatesOf(data: AppData, session: ClassSession, count = 6, from = new Date()): Date[] {
+  const out: Date[] = [];
+  const hmap = holidayMap(data);
+  for (let i = 0; i < 70 && out.length < count; i++) {
+    const day = addDays(startOfDay(from), i);
+    if (day.getDay() !== session.day || !inSemester(data, day)) continue;
+    if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
+    if (i === 0 && atTime(day, session.end) <= from) continue;
+    out.push(day);
+  }
+  return out;
 }
 
 export function holidaysOn(data: AppData, date: Date): Holiday[] {
@@ -48,7 +75,7 @@ export function nowAndNext(data: AppData, now = new Date()): { current?: ClassIt
     const day = addDays(startOfDay(now), i);
     if (!inSemester(data, day)) continue;
     if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    for (const c of classesOn(data, day)) {
+    for (const c of activeClassesOn(data, day)) {
       if (i === 0 && c.start <= now && c.end > now) current = c;
       else if (c.start > now) return { current, next: c };
     }
@@ -63,7 +90,7 @@ export function alarmTimeOn(data: AppData, alarm: Alarm, day: Date): Date | null
   if (alarm.mode === 'smart') {
     if (alarm.days.length && !alarm.days.includes(day.getDay() as Alarm['days'][number])) return null;
     if (!inSemester(data, day)) return null;
-    const first = classesOn(data, day)[0];
+    const first = activeClassesOn(data, day)[0];
     if (!first) return null;
     return atTime(day, fromMinutes(toMinutes(first.session.start) - alarm.smartOffsetMin));
   }
@@ -173,7 +200,7 @@ export function nextClassOf(data: AppData, subjectId: string, after = new Date()
     const day = addDays(startOfDay(after), i);
     if (!inSemester(data, day)) continue;
     if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    const c = classesOn(data, day).find((x) => x.subject.id === subjectId && x.start > after);
+    const c = activeClassesOn(data, day).find((x) => x.subject.id === subjectId && x.start > after);
     if (c) return c;
   }
   return undefined;

@@ -30,7 +30,8 @@ export default function TodayScreen() {
   const today = startOfDay(now);
   const holidaysToday = holidaysOn(state, today);
   const isOff = holidaysToday.length > 0 && state.settings.skipClassOnHoliday;
-  const todays = inSemester(state, today) && !isOff ? classesOn(state, today) : [];
+  const todaysAll = inSemester(state, today) && !isOff ? classesOn(state, today) : [];
+  const todays = todaysAll.filter((c) => !c.cancelled);
   const { current, next } = nowAndNext(state, now);
 
   const upcomingTasks = state.tasks
@@ -128,6 +129,13 @@ export default function TodayScreen() {
             {next.session.start}–{next.session.end}
             {next.room ? ` • ห้อง ${next.room}` : ''}
           </T>
+          <Button
+            small
+            variant="soft"
+            icon="close-circle-outline"
+            title="ยกคลาส / อาจารย์ไม่สอน"
+            onPress={() => router.push({ pathname: '/class-cancel', params: { sessionId: next.session.id, date: ymd(next.start) } })}
+          />
         </Card>
       ) : (
         !current &&
@@ -148,18 +156,18 @@ export default function TodayScreen() {
         )
       )}
 
-      {todays.length > 0 && (
+      {todaysAll.length > 0 && (
         <>
-          <SectionTitle title="ตารางวันนี้" />
+          <SectionTitle title="ตารางวันนี้" action={<T sub size={12}>แตะคาบเพื่อยกคลาส</T>} />
           <Card style={{ gap: 0 }}>
-            {todays.map((c, i) => {
+            {todaysAll.map((c, i) => {
               const past = c.end <= now;
-              const live = c.start <= now && c.end > now;
+              const live = !c.cancelled && c.start <= now && c.end > now;
               return (
                 <Pressable
                   key={c.session.id}
-                  onPress={() => router.push({ pathname: '/subject/[id]', params: { id: c.subject.id } })}
-                  style={[styles.timelineRow, { opacity: past ? 0.45 : 1 }]}
+                  onPress={() => router.push({ pathname: '/class-cancel', params: { sessionId: c.session.id, date: ymd(today) } })}
+                  style={[styles.timelineRow, { opacity: past || c.cancelled ? 0.45 : 1 }]}
                 >
                   <View style={{ width: 52 }}>
                     <T weight="700" size={14}>{c.session.start}</T>
@@ -167,12 +175,15 @@ export default function TodayScreen() {
                   </View>
                   <View style={styles.timelineDotCol}>
                     <View style={[styles.timelineDot, { backgroundColor: c.subject.color, transform: [{ scale: live ? 1.4 : 1 }] }]} />
-                    {i < todays.length - 1 && <View style={[styles.timelineLine, { backgroundColor: t.border }]} />}
+                    {i < todaysAll.length - 1 && <View style={[styles.timelineLine, { backgroundColor: t.border }]} />}
                   </View>
                   <View style={{ flex: 1, paddingBottom: 14 }}>
-                    <T weight="700" numberOfLines={1}>
-                      {subjectLabel(c.subject)}
-                    </T>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <T weight="700" numberOfLines={1} style={[{ flexShrink: 1 }, c.cancelled ? { textDecorationLine: 'line-through' } : null]}>
+                        {subjectLabel(c.subject)}
+                      </T>
+                      {c.cancelled && <Badge label={`🚫 ${c.cancelled}`} color={t.danger} />}
+                    </View>
                     <T sub size={13} numberOfLines={1}>
                       {[c.room && `ห้อง ${c.room}`, c.subject.teacher].filter(Boolean).join(' • ') || '—'}
                     </T>

@@ -42,6 +42,14 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   const action = response.actionIdentifier;
   const state = useApp.getState();
 
+  // กด "ยกคลาส" จากแจ้งเตือน: ไม่ต้องเปิดแอป แค่บันทึกแล้วตั้งแจ้งเตือนใหม่ (ไม่เตือนซ้ำ)
+  if (action === 'cancel-class' && data?.sessionId && data.date) {
+    state.cancelClass(data.sessionId, data.date, 'ยกคลาส');
+    await Notifications.dismissNotificationAsync(response.notification.request.identifier).catch(() => undefined);
+    await rescheduleAll(useApp.getState());
+    return;
+  }
+
   if (data?.type === 'alarm' && data.alarmId) {
     const alarm = findRingable(state, data.alarmId);
     if (action === 'snooze' && alarm) {
@@ -51,7 +59,7 @@ async function handleResponse(response: Notifications.NotificationResponse) {
     if (ringState.activeAlarmId === data.alarmId && action !== 'stop') return;
     router.push({
       pathname: '/alarm-ring',
-      params: { alarmId: data.alarmId, key: data.key ?? '', stop: action === 'stop' ? '1' : '' },
+      params: { alarmId: data.alarmId, key: data.key ?? '', date: data.date ?? '', stop: action === 'stop' ? '1' : '' },
     });
     return;
   }
@@ -66,6 +74,10 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   }
   if (data?.type === 'note' && data.noteId) {
     router.push({ pathname: '/note/[id]', params: { id: data.noteId } });
+    return;
+  }
+  if (data?.type === 'class' && data.sessionId && data.date) {
+    router.push({ pathname: '/class-cancel', params: { sessionId: data.sessionId, date: data.date } });
     return;
   }
   if (data?.type === 'activity') {
@@ -118,6 +130,7 @@ export default function RootLayout() {
         state.tasks === prev.tasks &&
         state.notes === prev.notes &&
         state.alarms === prev.alarms &&
+        state.classExceptions === prev.classExceptions &&
         state.activities === prev.activities &&
         state.customHolidays === prev.customHolidays &&
         state.disabledHolidays === prev.disabledHolidays &&
@@ -152,7 +165,7 @@ export default function RootLayout() {
     const recvSub = Notifications.addNotificationReceivedListener((n) => {
       const data = n.request.content.data as Record<string, string | undefined>;
       if (data?.type === 'alarm' && data.alarmId && !ringState.activeAlarmId) {
-        router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId, key: data.key ?? '' } });
+        router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId, key: data.key ?? '', date: data.date ?? '' } });
       }
     });
 
@@ -197,6 +210,9 @@ export default function RootLayout() {
           <Stack.Screen name="log/[id]" options={{ title: 'บันทึกกิจกรรม', presentation: 'modal' }} />
           <Stack.Screen name="holidays" options={{ title: 'วันหยุด' }} />
           <Stack.Screen name="rename-subjects" options={{ title: 'ตั้งชื่อวิชา', presentation: 'modal' }} />
+          <Stack.Screen name="class-cancel" options={{ title: 'ยกคลาส / งดเรียน', presentation: 'modal' }} />
+          <Stack.Screen name="share-timetable" options={{ title: 'แชร์ตารางเรียน', presentation: 'modal' }} />
+          <Stack.Screen name="scan" options={{ title: 'สแกนตารางจากเพื่อน', presentation: 'modal' }} />
           <Stack.Screen name="focus" options={{ title: 'โหมดโฟกัส' }} />
           <Stack.Screen name="settings" options={{ title: 'ตั้งค่า' }} />
           <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />

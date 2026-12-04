@@ -6,6 +6,7 @@ import { Alert, Image, Platform, View } from 'react-native';
 import { DayPicker, TimeField } from '@/src/components/pickers';
 import { Button, Card, Field, haptic, IconButton, Screen, SectionTitle, T } from '@/src/components/ui';
 import { recognizeText } from '@/src/services/ocr';
+import { looksLikeShareCode } from '@/src/services/timetableShare';
 import { parseTimetableText, type ParsedSubject } from '@/src/services/timetableParser';
 import { SUBJECT_COLORS, useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
@@ -24,6 +25,10 @@ export default function ImportScreen() {
   const [items, setItems] = useState<ParsedSubject[] | null>(null);
 
   const runParse = (src: string) => {
+    if (looksLikeShareCode(src)) {
+      router.replace({ pathname: '/scan', params: { code: src } });
+      return;
+    }
     const parsed = parseTimetableText(src);
     setItems(parsed);
     if (!parsed.length) {
@@ -89,6 +94,10 @@ export default function ImportScreen() {
 
   return (
     <Screen>
+      <Card onPress={() => router.replace('/scan')} style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>
+        <T weight="700" color={t.primary}>🤝 เพื่อนมีตารางเดียวกัน? สแกน QR จากเพื่อนเลย</T>
+        <T size={13} sub>เร็วที่สุด ได้ชื่อวิชา ห้อง และเวลาครบ ไม่ต้องพิมพ์เอง</T>
+      </Card>
       <Card>
         <T weight="700">1. เลือกรูปตารางเรียน</T>
         <T sub size={13}>ถ่ายให้ตรง สว่าง และเห็นตัวหนังสือชัด แอปจะอ่านวิชา วัน และเวลาเรียนให้อัตโนมัติ (รองรับภาษาไทย/อังกฤษ)</T>
