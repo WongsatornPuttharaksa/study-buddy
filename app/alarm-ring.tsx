@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { haptic, T } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { cancelAlarmRepeats, occurrenceKey, scheduleSnooze } from '@/src/services/notifications';
+import { ANDROID_FULLSCREEN, silenceDisplayed } from '@/src/services/androidAlarm';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
@@ -66,6 +67,8 @@ export default function AlarmRing() {
   // เริ่มเสียงปลุก: ค่อย ๆ ดังขึ้นใน 20 วินาที + สั่น
   useEffect(() => {
     ringState.activeAlarmId = params.alarmId ?? 'preview';
+    // Android ปลุกเต็มจอ: ปิดเสียงของแจ้งเตือน เพราะหน้านี้เล่นเสียงปลุกเอง (ไม่ให้ดังซ้อน)
+    if (ANDROID_FULLSCREEN && params.alarmId) silenceDisplayed(params.alarmId).catch(() => undefined);
     let vol = 0.3;
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' }).catch(() => undefined);
     player.loop = true;

@@ -13,6 +13,8 @@ import {
   scheduleSnooze,
   setupChannelsAndCategories,
 } from '@/src/services/notifications';
+import { handleAlarmAction } from '@/src/services/alarmActions';
+import { findRinging, notifyKit } from '@/src/services/androidAlarm';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
@@ -31,6 +33,20 @@ function useHydrated() {
     return unsub;
   }, []);
   return hydrated;
+}
+
+function openRing(d: Record<string, unknown> | undefined) {
+  if (!d || d.type !== 'alarm' || !d.alarmId || ringState.activeAlarmId) return;
+  router.push({
+    pathname: '/alarm-ring',
+    params: { alarmId: String(d.alarmId), key: String(d.key ?? ''), date: String(d.date ?? '') },
+  });
+}
+
+/** Android: ถ้าแอปถูกเปิดขึ้นมาจากปลุกเต็มจอ ให้แสดงหน้าปลุกทันที */
+async function openRingingIfAny() {
+  const d = await findRinging().catch(() => null);
+  if (d) openRing(d);
 }
 
 function reschedule() {
@@ -143,9 +159,26 @@ export default function RootLayout() {
       timer = setTimeout(reschedule, 700);
     });
 
-    // เมื่อกลับเข้าแอป: เลื่อนหน้าต่างการแจ้งเตือนล่วงหน้าออกไปอีก
+    // เมื่อกลับเข้าแอป: เลื่อนหน้าต่างการแจ้งเตือนล่วงหน้าออกไปอีก + เช็กว่ามีปลุกค้างอยู่ไหม
     const appSub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') reschedule();
+      if (s === 'active') {
+        openRingingIfAny();
+        reschedule();
+      }
+    });
+    setTimeout(openRingingIfAny, 400);
+
+    // Android ปลุกเต็มจอ: เหตุการณ์ตอนแอปเปิดอยู่
+    const k = notifyKit();
+    const unsubFs = k?.default.onForegroundEvent(({ type, detail }) => {
+      const d = detail.notification?.data as Record<string, unknown> | undefined;
+      if (type === k.EventType.DELIVERED || type === k.EventType.PRESS) openRing(d);
+      if (type === k.EventType.ACTION_PRESS && detail.pressAction?.id) {
+        const id = detail.pressAction.id;
+        handleAlarmAction(id, d).then(() => {
+          if (ringState.activeAlarmId && ringState.activeAlarmId === d?.alarmId && router.canGoBack()) router.back();
+        });
+      }
     });
 
     // แตะแจ้งเตือน / กดปุ่มในแจ้งเตือน
@@ -171,6 +204,7 @@ export default function RootLayout() {
 
     return () => {
       clearTimeout(timer);
+      unsubFs?.();
       unsubStore();
       appSub.remove();
       respSub.remove();

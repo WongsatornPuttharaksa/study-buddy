@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { subjectLabel } from '@/src/utils/subject';
 import type { AppData } from '@/src/store';
+import { ANDROID_FULLSCREEN, cancelFsByPrefix, scheduleFsAlarm, setupFullScreenChannel, silenceDisplayed } from '@/src/services/androidAlarm';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
 import { activeClassesOn, activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
@@ -56,6 +57,7 @@ export function configureNotificationHandler() {
 
 export async function setupChannelsAndCategories() {
   try {
+    if (ANDROID_FULLSCREEN) await setupFullScreenChannel().catch((e) => console.warn('fs channel', e));
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL.class, {
         name: 'แจ้งเตือนคาบเรียน',
@@ -472,6 +474,8 @@ async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Prom
       .filter((n) => n.identifier.startsWith(MANAGED))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
+  // ยกเลิกปลุกเต็มจอที่ตั้งไว้ (ไม่แตะอันที่กำลังดังอยู่)
+  if (ANDROID_FULLSCREEN) await cancelFsByPrefix(MANAGED, false).catch((e) => console.warn('fs cancel', e));
 
   const now = new Date();
   const limit = Platform.OS === 'ios' ? IOS_LIMIT : ANDROID_LIMIT;
@@ -491,12 +495,45 @@ async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Prom
 
   for (const req of chosen) {
     try {
-      await Notifications.scheduleNotificationAsync(req);
+      if (ANDROID_FULLSCREEN && isAlarmReq(req)) await scheduleFsAlarm(toFs(req, now));
+      else await Notifications.scheduleNotificationAsync(req);
     } catch (e) {
       console.warn('schedule failed', req.identifier, e);
     }
   }
   return chosen.length;
+}
+
+function isAlarmReq(req: Notifications.NotificationRequestInput): boolean {
+  return (req.content.data as Record<string, unknown> | undefined)?.type === 'alarm';
+}
+
+/** แปลงคำขอแจ้งเตือนปลุกของ expo ให้เป็นปลุกเต็มจอ (Android) */
+function toFs(req: Notifications.NotificationRequestInput, now: Date) {
+  const trig = req.trigger as { type?: string; date?: Date | number; weekday?: number; hour?: number; minute?: number };
+  let at: Date;
+  let weekly = false;
+  if (trig?.type === Notifications.SchedulableTriggerInputTypes.WEEKLY) {
+    weekly = true;
+    at = new Date(now);
+    at.setHours(trig.hour ?? 0, trig.minute ?? 0, 0, 0);
+    const target = (trig.weekday ?? 1) - 1; // expo: 1 = อาทิตย์
+    while (at.getDay() !== target || at <= now) at = new Date(at.getTime() + 86400000);
+  } else {
+    at = new Date(trig?.date ?? now);
+  }
+  const data = Object.fromEntries(
+    Object.entries((req.content.data ?? {}) as Record<string, unknown>).map(([k, v]) => [k, String(v)]),
+  );
+  return {
+    id: req.identifier ?? `${MANAGED}alarm:${at.getTime()}`,
+    title: req.content.title ?? '⏰ ปลุก',
+    body: req.content.body ?? '',
+    data: { ...data, title: req.content.title ?? '' },
+    at,
+    weekly,
+    classCancel: !!data.sessionId,
+  };
 }
 
 function stripAt({ at: _at, ...rest }: Req): Notifications.NotificationRequestInput {
@@ -506,6 +543,11 @@ function stripAt({ at: _at, ...rest }: Req): Notifications.NotificationRequestIn
 /** ยกเลิกการปลุกซ้ำของรอบนี้ (key จาก occurrenceKey) หลังผู้ใช้กดปิด */
 export async function cancelAlarmRepeats(alarmId: string, key?: string) {
   const all = await Notifications.getAllScheduledNotificationsAsync();
+  if (ANDROID_FULLSCREEN) {
+    // ปลุกซ้ำของรอบนี้ + การแจ้งเตือนที่กำลังดังของนาฬิกาปลุกนี้ (รวมแบบรายสัปดาห์)
+    if (key) await cancelFsByPrefix(`${MANAGED}alarm:${alarmId}:${key}:`).catch(() => undefined);
+    await silenceDisplayed(alarmId).catch(() => undefined);
+  }
   if (key) {
     const prefix = `${MANAGED}alarm:${alarmId}:${key}:`;
     await Promise.all(
@@ -529,6 +571,16 @@ export async function cancelAlarmRepeats(alarmId: string, key?: string) {
 
 export async function scheduleSnooze(alarm: Alarm) {
   const at = new Date(Date.now() + alarm.snoozeMin * 60000);
+  if (ANDROID_FULLSCREEN) {
+    await scheduleFsAlarm({
+      id: `${EPHEMERAL}snooze:${alarm.id}:${at.getTime()}`,
+      title: `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (เลื่อนปลุก)`,
+      body: `เลื่อนปลุก ${alarm.snoozeMin} นาที`,
+      data: { type: 'alarm', alarmId: alarm.id },
+      at,
+    });
+    return at;
+  }
   await Notifications.scheduleNotificationAsync({
     identifier: `${EPHEMERAL}snooze:${alarm.id}:${at.getTime()}`,
     content: { ...alarmContent(alarm), title: `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (เลื่อนปลุก)` },
@@ -552,6 +604,7 @@ export async function scheduleFocusEnd(at: Date, title: string, body: string) {
 }
 
 export async function cancelEphemeral(prefix: string) {
+  if (ANDROID_FULLSCREEN) await cancelFsByPrefix(EPHEMERAL + prefix).catch(() => undefined);
   const all = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
     all
