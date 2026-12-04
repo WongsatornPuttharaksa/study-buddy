@@ -10,6 +10,7 @@ import { tint, useTheme } from '@/src/theme';
 import type { ClassSession, Weekday } from '@/src/types';
 import { findConflicts, weeklyHours } from '@/src/utils/schedule';
 import { DAY_COLORS, DAY_NAMES_TH, DAY_SHORT_TH, toMinutes, WEEK_ORDER } from '@/src/utils/time';
+import { needsName, subjectLabel } from '@/src/utils/subject';
 
 const HOUR_H = 56;
 
@@ -121,6 +122,13 @@ function ClassTimetable() {
         </T>
       </View>
 
+      {subjects.some(needsName) && (
+        <Card onPress={() => router.push('/rename-subjects')} style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>
+          <T weight="700" color={t.primary}>✏️ มี {subjects.filter(needsName).length} วิชาที่ยังเป็นรหัสวิชา</T>
+          <T size={13} sub>แตะเพื่อตั้งชื่อวิชาให้จำง่าย ทีเดียวทุกวิชา</T>
+        </Card>
+      )}
+
       {conflicts.size > 0 && (
         <Card style={{ backgroundColor: tint(t.warning, 0.12), borderColor: tint(t.warning, 0.4) }}>
           <T weight="700" color={t.warning}>⚠️ มีคาบเรียนเวลาชนกัน {conflicts.size} คาบ</T>
@@ -169,7 +177,7 @@ function SessionCard({ session, conflict }: { session: ClassSession; conflict: b
       onPress={() => router.push({ pathname: '/subject/[id]', params: { id: subj.id } })}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-        <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{subj.name}</T>
+        <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{subjectLabel(subj)}</T>
         <T weight="700" color={subj.color}>{session.start}–{session.end}</T>
       </View>
       <T sub size={13} numberOfLines={1}>
@@ -228,7 +236,7 @@ function WeekGrid({ days, sessions, conflicts }: { days: Weekday[]; sessions: Cl
                       ]}
                     >
                       <Text numberOfLines={2} style={{ fontSize: 11, fontWeight: '800', color: t.text }}>
-                        {subj.code || subj.name}
+                        {subjectLabel(subj)}
                       </Text>
                       <Text numberOfLines={1} style={{ fontSize: 10, color: t.sub }}>
                         {s.start}-{s.end}

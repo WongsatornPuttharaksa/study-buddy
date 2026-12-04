@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { subjectLabel } from '@/src/utils/subject';
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
@@ -208,7 +209,7 @@ function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: D
         const at = new Date(c.start.getTime() - s.classReminderMin * 60000);
         if (at <= now) continue;
         const body = `อีก ${s.classReminderMin} นาที • ${c.session.start}–${c.session.end}${c.room ? ` • ห้อง ${c.room}` : ''}`;
-        out.push(...ringRequests(`class:${c.session.id}`, at, c.subject.name, body, i, dismissed));
+        out.push(...ringRequests(`class:${c.session.id}`, at, subjectLabel(c.subject), body, i, dismissed));
       }
     }
   }
@@ -282,7 +283,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
     if (s.skipClassOnHoliday && hmap.has(ymd(day))) continue;
     for (const c of classesOn(data, day)) {
       const where = c.room ? ` • ห้อง ${c.room}` : '';
-      const title = `${c.subject.code ? c.subject.code + ' ' : ''}${c.subject.name}`;
+      const title = subjectLabel(c.subject);
       const body = `${c.session.start}–${c.session.end}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
       const before = new Date(c.start.getTime() - s.classReminderMin * 60000);
       if (s.classReminderMin > 0 && before > now && !s.classAlarmStyle) {
@@ -398,7 +399,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       if (classes.length) {
         parts.push(
           `${classes.length} คาบ เริ่ม ${classes[0].session.start}: ` +
-            classes.map((c) => c.subject.code || c.subject.name).join(', '),
+            classes.map((c) => subjectLabel(c.subject)).join(', '),
         );
       }
       if (dueTomorrow.length) parts.push(`กำหนดส่ง/สอบ ${dueTomorrow.length} รายการ: ${dueTomorrow.map((t) => t.title).join(', ')}`);

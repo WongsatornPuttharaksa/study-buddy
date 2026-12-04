@@ -2,7 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Card, EmptyState, ProgressBar, Screen, SectionTitle, T } from '@/src/components/ui';
+import { subjectLabel } from '@/src/utils/subject';
+import { Badge, Button, Card, EmptyState, haptic, ProgressBar, Screen, SectionTitle, T, type IconName } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { getActiveHolidays, useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
@@ -75,6 +76,14 @@ export default function TodayScreen() {
           <HeroStat icon="checkbox-outline" label="งานค้าง" value={String(state.tasks.filter((x) => !x.done).length)} />
           <HeroStat icon="flame-outline" label="นาทีโฟกัส" value={String(focusToday)} />
         </View>
+      </View>
+
+      <View style={styles.quickRow}>
+        <QuickAction icon="add-circle-outline" label="การบ้าน" color={t.primary} onPress={() => router.push({ pathname: '/task/[id]', params: { id: 'new' } })} />
+        <QuickAction icon="create-outline" label="โน้ต" color="#E5A50A" onPress={() => router.push({ pathname: '/note/[id]', params: { id: 'new' } })} />
+        <QuickAction icon="flag-outline" label="กิจกรรม" color={t.success} onPress={() => router.push({ pathname: '/activity/[id]', params: { id: 'new' } })} />
+        <QuickAction icon="journal-outline" label="บันทึก" color={t.holiday} onPress={() => router.push({ pathname: '/log/[id]', params: { id: 'new' } })} />
+        <QuickAction icon="timer-outline" label="โฟกัส" color={t.warning} onPress={() => router.push('/focus')} />
       </View>
 
       {holidaysToday.length > 0 && (
@@ -162,7 +171,7 @@ export default function TodayScreen() {
                   </View>
                   <View style={{ flex: 1, paddingBottom: 14 }}>
                     <T weight="700" numberOfLines={1}>
-                      {c.subject.code ? `${c.subject.code} ` : ''}{c.subject.name}
+                      {subjectLabel(c.subject)}
                     </T>
                     <T sub size={13} numberOfLines={1}>
                       {[c.room && `ห้อง ${c.room}`, c.subject.teacher].filter(Boolean).join(' • ') || '—'}
@@ -286,6 +295,24 @@ export default function TodayScreen() {
   );
 }
 
+function QuickAction({ icon, label, color, onPress }: { icon: IconName; label: string; color: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.quick, { opacity: pressed ? 0.7 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
+    >
+      <View style={[styles.quickIcon, { backgroundColor: tint(color, t.dark ? 0.24 : 0.13) }]}>
+        <Ionicons name={icon} size={22} color={color} />
+      </View>
+      <T size={11} weight="600">{label}</T>
+    </Pressable>
+  );
+}
+
 function HeroStat({ icon, label, value }: { icon: 'book-outline' | 'checkbox-outline' | 'flame-outline'; label: string; value: string }) {
   const t = useTheme();
   return (
@@ -309,5 +336,8 @@ const styles = StyleSheet.create({
   timelineDotCol: { alignItems: 'center', width: 14, paddingTop: 4 },
   timelineDot: { width: 12, height: 12, borderRadius: 6 },
   timelineLine: { width: 2, flex: 1, marginTop: 2 },
+  quickRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  quick: { alignItems: 'center', gap: 6, flex: 1 },
+  quickIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   noteCard: { width: 170, minHeight: 110, borderRadius: 16, padding: 12, gap: 4 },
 });

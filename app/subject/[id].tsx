@@ -81,7 +81,13 @@ export default function SubjectEditor() {
 
   return (
     <Screen>
-      <Field label="ชื่อวิชา *" value={subject.name} onChangeText={(v) => set({ name: v })} placeholder="เช่น คณิตศาสตร์พื้นฐาน" />
+      <Field
+        label="ชื่อวิชา * (แสดงในแอปแทนรหัสวิชา)"
+        value={subject.name}
+        onChangeText={(v) => set({ name: v })}
+        placeholder="เช่น คณิตศาสตร์พื้นฐาน"
+        autoFocus={isNew}
+      />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}>
           <Field label="รหัสวิชา" value={subject.code ?? ''} onChangeText={(v) => set({ code: v })} placeholder="ค21101" autoCapitalize="characters" />

@@ -196,6 +196,7 @@ export default function RootLayout() {
           <Stack.Screen name="activity/[id]" options={{ title: 'กิจกรรม', presentation: 'modal' }} />
           <Stack.Screen name="log/[id]" options={{ title: 'บันทึกกิจกรรม', presentation: 'modal' }} />
           <Stack.Screen name="holidays" options={{ title: 'วันหยุด' }} />
+          <Stack.Screen name="rename-subjects" options={{ title: 'ตั้งชื่อวิชา', presentation: 'modal' }} />
           <Stack.Screen name="focus" options={{ title: 'โหมดโฟกัส' }} />
           <Stack.Screen name="settings" options={{ title: 'ตั้งค่า' }} />
           <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />

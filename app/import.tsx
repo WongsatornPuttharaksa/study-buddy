@@ -122,7 +122,11 @@ export default function ImportScreen() {
             <Card key={i} accent={SUBJECT_COLORS[i % SUBJECT_COLORS.length]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1 }}>
-                  <Field value={it.name} onChangeText={(v) => updateItem(i, { name: v })} placeholder="ชื่อวิชา" />
+                  <Field
+                    value={it.name === it.code ? '' : it.name}
+                    onChangeText={(v) => updateItem(i, { name: v })}
+                    placeholder={it.code ? `ชื่อวิชา (รหัส ${it.code})` : 'ชื่อวิชา'}
+                  />
                 </View>
                 <IconButton icon="close-circle" color={t.danger} onPress={() => setItems(items.filter((_, idx) => idx !== i))} />
               </View>

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chip, haptic, T } from '@/src/components/ui';
 import { tint, useTheme } from '@/src/theme';
@@ -50,7 +51,88 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function TimeField({ label, value, onChange }: { label?: string; value: HHMM; onChange: (v: HHMM) => void }) {
+const toDate = (v: HHMM) => {
+  const d = new Date();
+  d.setHours(Number(v.split(':')[0]), Number(v.split(':')[1]), 0, 0);
+  return d;
+};
+const toHHMM = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+export function TimeField(props: { label?: string; value: HHMM; onChange: (v: HHMM) => void }) {
+  if (Platform.OS === 'android') return <AndroidTimeField {...props} />;
+  if (Platform.OS === 'ios') return <IOSTimeField {...props} />;
+  return <ListTimeField {...props} />;
+}
+
+/** Android: นาฬิกาแบบหน้าปัดของระบบ */
+function AndroidTimeField({ label, value, onChange }: { label?: string; value: HHMM; onChange: (v: HHMM) => void }) {
+  return (
+    <FieldButton
+      label={label}
+      value={value}
+      icon="time-outline"
+      onPress={() =>
+        DateTimePickerAndroid.open({
+          value: toDate(value),
+          mode: 'time',
+          is24Hour: true,
+          onValueChange: (_e, d) => {
+            haptic();
+            onChange(toHHMM(d));
+          },
+        })
+      }
+    />
+  );
+}
+
+/** iOS: วงล้อหมุนเลือกเวลาของระบบ */
+function IOSTimeField({ label, value, onChange }: { label?: string; value: HHMM; onChange: (v: HHMM) => void }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const [temp, setTemp] = useState(() => toDate(value));
+  return (
+    <>
+      <FieldButton
+        label={label}
+        value={value}
+        icon="time-outline"
+        onPress={() => {
+          setTemp(toDate(value));
+          setOpen(true);
+        }}
+      />
+      <Sheet visible={open} onClose={() => setOpen(false)}>
+        <T size={18} weight="700" style={{ textAlign: 'center' }}>{label ?? 'เลือกเวลา'}</T>
+        <DateTimePicker
+          value={temp}
+          mode="time"
+          display="spinner"
+          locale="th-TH"
+          is24Hour
+          themeVariant={t.dark ? 'dark' : 'light'}
+          textColor={t.text}
+          onValueChange={(_e, d) => setTemp(d)}
+          style={{ alignSelf: 'center' }}
+        />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Button title="ยกเลิก" variant="soft" style={{ flex: 1 }} onPress={() => setOpen(false)} />
+          <Button
+            title="ตกลง"
+            style={{ flex: 1 }}
+            onPress={() => {
+              onChange(toHHMM(temp));
+              setOpen(false);
+            }}
+          />
+        </View>
+      </Sheet>
+    </>
+  );
+}
+
+/** เว็บ: เลือกจากรายการ */
+function ListTimeField({ label, value, onChange }: { label?: string; value: HHMM; onChange: (v: HHMM) => void }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const [h, setH] = useState(Number(value.split(':')[0]));

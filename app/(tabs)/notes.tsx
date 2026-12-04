@@ -3,12 +3,13 @@ import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Badge, Card, Chip, EmptyState, Field, haptic, IconButton, Screen, Segmented, T } from '@/src/components/ui';
+import { animate, Badge, Card, Chip, EmptyState, Field, haptic, IconButton, Screen, Segmented, T } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
 import type { Task } from '@/src/types';
 import { daysBetween, formatThaiDate, formatTime, relativeFromNow } from '@/src/utils/time';
+import { subjectLabel } from '@/src/utils/subject';
 
 export default function NotesTab() {
   const navigation = useNavigation();
@@ -95,6 +96,7 @@ function TaskList() {
             hitSlop={10}
             onPress={() => {
               haptic(task.done ? 'light' : 'success');
+              animate();
               toggleTask(task.id);
             }}
           >
@@ -188,7 +190,7 @@ function NoteGrid() {
                 </T>
               )}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 'auto' }}>
-                {s && <Badge label={s.code || s.name} color={s.color} />}
+                {s && <Badge label={subjectLabel(s)} color={s.color} />}
                 {n.remindAt && new Date(n.remindAt) > new Date() && <Badge label="⏰ เตือน" color={t.primary} />}
               </View>
             </Pressable>

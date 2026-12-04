@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  LayoutAnimation,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -29,6 +30,16 @@ export function haptic(kind: 'light' | 'success' | 'warning' = 'light') {
     Haptics.notificationAsync(
       kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
     ).catch(() => undefined);
+}
+
+/** ทำให้การเปลี่ยนแปลงของรายการถัดไปมีแอนิเมชันนุ่ม ๆ */
+export function animate() {
+  LayoutAnimation.configureNext({
+    duration: 220,
+    create: { type: 'easeInEaseOut', property: 'opacity' },
+    update: { type: 'easeInEaseOut' },
+    delete: { type: 'easeInEaseOut', property: 'opacity' },
+  });
 }
 
 export function Screen({
@@ -419,6 +430,7 @@ export function Segmented<K extends string>({
             key={o.key}
             onPress={() => {
               haptic();
+              animate();
               onChange(o.key);
             }}
             style={[styles.segmentItem, on && [{ backgroundColor: t.card }, t.shadow]]}

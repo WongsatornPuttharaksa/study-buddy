@@ -165,3 +165,16 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
   const alarm = data.alarms.find((x) => x.id === id);
   return alarm ? { ...alarm, kind: 'alarm' } : undefined;
 }
+
+/** คาบถัดไปของวิชา (ข้ามวันหยุดถ้าตั้งไว้) ค้นหาล่วงหน้า 28 วัน */
+export function nextClassOf(data: AppData, subjectId: string, after = new Date()): ClassItem | undefined {
+  const hmap = holidayMap(data);
+  for (let i = 0; i < 28; i++) {
+    const day = addDays(startOfDay(after), i);
+    if (!inSemester(data, day)) continue;
+    if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
+    const c = classesOn(data, day).find((x) => x.subject.id === subjectId && x.start > after);
+    if (c) return c;
+  }
+  return undefined;
+}
