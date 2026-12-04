@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -15,15 +16,18 @@ import {
   ymd,
 } from '@/src/utils/time';
 
+/** รันใน Expo Go หรือไม่ (Expo Go ไม่มีไฟล์เสียงที่กำหนดเอง) */
+export const IS_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
 export const CHANNEL = {
   class: 'class',
-  alarm: 'alarm-v1',
+  alarm: IS_EXPO_GO ? 'alarm-go' : 'alarm-v1',
   holiday: 'holiday',
   task: 'task',
 } as const;
 
 /** ไฟล์เสียงที่ประกาศไว้ใน app.json (plugin expo-notifications) */
-const ALARM_SOUND = 'alarm.wav';
+const ALARM_SOUND = IS_EXPO_GO ? 'default' : 'alarm.wav';
 
 /** iOS ตั้งได้สูงสุด 64 รายการ เผื่อไว้สำหรับเลื่อนปลุก/จับเวลาโฟกัส */
 const IOS_LIMIT = 58;
@@ -61,7 +65,7 @@ export async function setupChannelsAndCategories() {
       await Notifications.setNotificationChannelAsync(CHANNEL.alarm, {
         name: 'นาฬิกาปลุก',
         importance: Notifications.AndroidImportance.MAX,
-        sound: ALARM_SOUND,
+        ...(IS_EXPO_GO ? {} : { sound: ALARM_SOUND }),
         vibrationPattern: [0, 800, 400, 800, 400, 800],
         bypassDnd: true,
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
