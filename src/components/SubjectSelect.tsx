@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { haptic } from '@/src/components/ui';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
-import { subjectLabel } from '@/src/utils/subject';
+import { needsName, subjectLabel } from '@/src/utils/subject';
 
 export function SubjectSelect({ value, onChange }: { value?: string; onChange: (id?: string) => void }) {
   const t = useTheme();
@@ -39,6 +39,8 @@ export function SubjectSelect({ value, onChange }: { value?: string; onChange: (
     <View style={styles.wrap}>
       {pill('none', 'ไม่ระบุวิชา', undefined, !value, () => onChange(undefined))}
       {subjects.map((s) => pill(s.id, subjectLabel(s), s.color, value === s.id, () => onChange(s.id)))}
+      {subjects.some(needsName) &&
+        pill('rename', '✏️ ตั้งชื่อวิชา', undefined, false, () => router.push('/rename-subjects'))}
       {subjects.length === 0 &&
         pill('add', '+ เพิ่มวิชา', undefined, false, () => router.push({ pathname: '/subject/[id]', params: { id: 'new' } }))}
     </View>
