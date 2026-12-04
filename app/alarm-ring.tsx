@@ -12,7 +12,7 @@ import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
 import type { Alarm } from '@/src/types';
-import { alarmTimeOn, classesOn, holidaysOn } from '@/src/utils/schedule';
+import { alarmTimeOn, classesOn, findRingable, holidaysOn } from '@/src/utils/schedule';
 import { addDays, atTime, DAY_NAMES_TH, formatThaiDate, formatTime, startOfDay, ymd } from '@/src/utils/time';
 
 const ALARM_SOUND = require('../assets/sounds/alarm.wav');
@@ -41,10 +41,17 @@ export default function AlarmRing() {
   const t = useTheme();
   const fg = t.onPrimary;
   const soft = tint(t.onPrimary, 0.14);
-  const params = useLocalSearchParams<{ alarmId?: string; preview?: string; label?: string; challenge?: string; stop?: string }>();
+  const params = useLocalSearchParams<{
+    alarmId?: string;
+    key?: string;
+    preview?: string;
+    label?: string;
+    challenge?: string;
+    stop?: string;
+  }>();
   const now = useNow(1000);
   const state = useApp();
-  const alarm = state.alarms.find((a) => a.id === params.alarmId);
+  const alarm = findRingable(state, params.alarmId);
   const preview = params.preview === '1';
   const needChallenge = preview ? params.challenge === '1' : !!alarm?.challenge;
   const label = (preview ? params.label : alarm?.label) || 'ตื่นได้แล้ว!';
@@ -99,9 +106,9 @@ export default function AlarmRing() {
 
   const finishOccurrence = async () => {
     if (!alarm) return;
-    const occ = currentOccurrence(alarm, new Date());
-    if (occ) {
-      const key = occurrenceKey(alarm.id, occ);
+    const occ = alarm.kind === 'alarm' ? currentOccurrence(alarm, new Date()) : null;
+    const key = params.key || (occ ? occurrenceKey(alarm.id, occ) : '');
+    if (key) {
       state.dismissAlarmOccurrence(key);
       await cancelAlarmRepeats(alarm.id, key);
     } else {
@@ -123,7 +130,10 @@ export default function AlarmRing() {
     haptic('success');
     if (alarm) {
       await finishOccurrence();
-      if (alarm.mode === 'fixed' && alarm.days.length === 0) state.saveAlarm({ ...alarm, enabled: false });
+      if (alarm.kind === 'alarm' && alarm.mode === 'fixed' && alarm.days.length === 0) {
+        const { kind: _k, detail: _d, ...plain } = alarm;
+        state.saveAlarm({ ...plain, enabled: false });
+      }
     }
     close();
   };
@@ -147,6 +157,7 @@ export default function AlarmRing() {
 
   const today = startOfDay(now);
   const summary = useMemo(() => {
+    if (alarm?.detail) return alarm.detail;
     const holidays = holidaysOn(state, today);
     if (holidays.length) return `🎉 วันนี้${holidays[0].name}`;
     const classes = classesOn(state, today);

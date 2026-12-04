@@ -6,7 +6,7 @@ import { Badge, Button, Card, EmptyState, ProgressBar, Screen, SectionTitle, T }
 import { useNow } from '@/src/hooks';
 import { getActiveHolidays, useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
-import { classesOn, holidaysOn, inSemester, nextAlarmTime, nowAndNext } from '@/src/utils/schedule';
+import { activitiesOn, classesOn, holidaysOn, inSemester, nextAlarmTime, nowAndNext } from '@/src/utils/schedule';
 import {
   addDays,
   DAY_COLORS,
@@ -43,6 +43,7 @@ export default function TodayScreen() {
     .sort((x, y) => x.at.getTime() - y.at.getTime())[0];
   const focusToday = state.focusLogs.filter((f) => f.date === ymd(now)).reduce((s, f) => s + f.minutes, 0);
   const pinned = state.notes.filter((n) => n.pinned);
+  const todayActs = activitiesOn(state, today);
   const subjects = new Map(state.subjects.map((s) => [s.id, s]));
 
   return (
@@ -171,6 +172,28 @@ export default function TodayScreen() {
               );
             })}
           </Card>
+        </>
+      )}
+
+      {todayActs.length > 0 && (
+        <>
+          <SectionTitle
+            title="กิจกรรมวันนี้"
+            action={<Button small variant="ghost" title="ดูทั้งหมด" onPress={() => router.push('/timetable')} />}
+          />
+          {todayActs.map(({ activity: a, start }) => (
+            <Card key={a.id} accent={a.color} onPress={() => router.push({ pathname: '/activity/[id]', params: { id: a.id } })} style={{ opacity: start < now ? 0.55 : 1 }}>
+              <View style={styles.rowBetween}>
+                <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{a.emoji} {a.title}</T>
+                <T weight="700" color={a.color}>{a.start}{a.end ? `–${a.end}` : ''}</T>
+              </View>
+              <T sub size={13}>
+                {[a.location && `📍 ${a.location}`, a.alarmStyle && a.remindBefore >= 0 ? '⏰ ปลุก' : null, start > now ? relativeFromNow(start, now) : 'ผ่านไปแล้ว']
+                  .filter(Boolean)
+                  .join(' • ')}
+              </T>
+            </Card>
+          ))}
         </>
       )}
 

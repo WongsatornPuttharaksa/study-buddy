@@ -27,7 +27,7 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'วันนี้', tabBarIcon: icon('today-outline', 'today') }} />
-      <Tabs.Screen name="timetable" options={{ title: 'ตารางเรียน', tabBarIcon: icon('grid-outline', 'grid') }} />
+      <Tabs.Screen name="timetable" options={{ title: 'ตาราง', tabBarIcon: icon('grid-outline', 'grid') }} />
       <Tabs.Screen name="notes" options={{ title: 'งาน & โน้ต', tabBarIcon: icon('document-text-outline', 'document-text') }} />
       <Tabs.Screen name="alarms" options={{ title: 'ปลุก', tabBarIcon: icon('alarm-outline', 'alarm') }} />
       <Tabs.Screen name="more" options={{ title: 'เพิ่มเติม', tabBarIcon: icon('apps-outline', 'apps') }} />

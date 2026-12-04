@@ -1,6 +1,6 @@
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
-import type { Alarm, ClassSession, Holiday, Subject } from '@/src/types';
+import type { Activity, Alarm, ClassSession, Holiday, Subject, Weekday } from '@/src/types';
 import { addDays, atTime, fromMinutes, parseYMD, startOfDay, toMinutes, ymd } from '@/src/utils/time';
 
 export interface ClassItem {
@@ -99,4 +99,69 @@ export function findConflicts(sessions: ClassSession[]): Set<string> {
 
 export function weeklyHours(sessions: ClassSession[]): number {
   return sessions.reduce((sum, s) => sum + Math.max(0, toMinutes(s.end) - toMinutes(s.start)), 0) / 60;
+}
+
+export interface ActivityItem {
+  activity: Activity;
+  start: Date;
+  end?: Date;
+}
+
+/** กิจกรรมที่เกิดขึ้นในวันที่กำหนด */
+export function activitiesOn(data: AppData, date: Date): ActivityItem[] {
+  const key = ymd(date);
+  const isHoliday = holidayMap(data).has(key);
+  return data.activities
+    .filter((a) => {
+      if (a.repeat === 'once') return a.date === key;
+      if (!a.days.includes(date.getDay() as Weekday)) return false;
+      return !(a.skipHolidays && isHoliday);
+    })
+    .map((activity) => ({
+      activity,
+      start: atTime(date, activity.start),
+      end: activity.end ? atTime(date, activity.end) : undefined,
+    }))
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+/** สิ่งที่ "ปลุก" ได้: นาฬิกาปลุก, กิจกรรม (act:<id>) หรือคาบเรียน (class:<sessionId>) */
+export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alarm' | 'activity' | 'class'; detail?: string }) | undefined {
+  if (!id) return undefined;
+  const base = {
+    enabled: true,
+    mode: 'fixed' as const,
+    time: '00:00',
+    smartOffsetMin: 0,
+    days: [] as Weekday[],
+    skipHolidays: false,
+    snoozeMin: 5,
+    challenge: false,
+  };
+  if (id.startsWith('act:')) {
+    const a = data.activities.find((x) => x.id === id.slice(4));
+    if (!a) return undefined;
+    return {
+      ...base,
+      id,
+      kind: 'activity',
+      label: `${a.emoji} ${a.title}`,
+      detail: [`${a.start}${a.end ? `–${a.end}` : ''}`, a.location && `📍 ${a.location}`, a.note].filter(Boolean).join('\n'),
+    };
+  }
+  if (id.startsWith('class:')) {
+    const s = data.sessions.find((x) => x.id === id.slice(6));
+    const subj = s && data.subjects.find((x) => x.id === s.subjectId);
+    if (!s || !subj) return undefined;
+    const room = s.room || subj.room;
+    return {
+      ...base,
+      id,
+      kind: 'class',
+      label: `📚 ${subj.name}`,
+      detail: [`${s.start}–${s.end}`, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • '),
+    };
+  }
+  const alarm = data.alarms.find((x) => x.id === id);
+  return alarm ? { ...alarm, kind: 'alarm' } : undefined;
 }

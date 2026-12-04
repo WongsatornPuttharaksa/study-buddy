@@ -1,11 +1,11 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
-import { alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
+import { activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
 import {
   addDays,
   atTime,
@@ -17,7 +17,7 @@ import {
 } from '@/src/utils/time';
 
 /** รันใน Expo Go หรือไม่ (Expo Go ไม่มีไฟล์เสียงที่กำหนดเอง) */
-export const IS_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+export const IS_EXPO_GO = Constants.appOwnership === 'expo';
 
 export const CHANNEL = {
   class: 'class',
@@ -145,7 +145,7 @@ function dateReq(
   };
 }
 
-export function alarmContent(alarm: Alarm, repeat = 0): Notifications.NotificationContentInput {
+export function alarmContent(alarm: Alarm, repeat = 0, key?: string): Notifications.NotificationContentInput {
   const title = repeat ? `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (ปลุกซ้ำ)` : `⏰ ${alarm.label || 'ตื่นได้แล้ว!'}`;
   return {
     title,
@@ -154,8 +154,65 @@ export function alarmContent(alarm: Alarm, repeat = 0): Notifications.Notificati
     categoryIdentifier: 'alarm',
     priority: Notifications.AndroidNotificationPriority.MAX,
     interruptionLevel: 'timeSensitive',
-    data: { type: 'alarm', alarmId: alarm.id },
+    data: { type: 'alarm', alarmId: alarm.id, ...(key ? { key } : {}) },
   };
+}
+
+/** เนื้อหาแจ้งเตือนแบบนาฬิกาปลุกสำหรับกิจกรรม/คาบเรียน */
+function ringContent(ringId: string, title: string, body: string, repeat: number, key: string): Notifications.NotificationContentInput {
+  return {
+    title: repeat ? `⏰ ${title} (ปลุกซ้ำ)` : `⏰ ${title}`,
+    body,
+    sound: ALARM_SOUND,
+    categoryIdentifier: 'alarm',
+    priority: Notifications.AndroidNotificationPriority.MAX,
+    interruptionLevel: 'timeSensitive',
+    data: { type: 'alarm', alarmId: ringId, key },
+  };
+}
+
+/** แจ้งเตือนแบบปลุก + ปลุกซ้ำ (ปลุกซ้ำเฉพาะ 3 วันข้างหน้า เพื่อไม่ให้เกินโควตา iOS) */
+function ringRequests(ringId: string, at: Date, title: string, body: string, dayIndex: number, dismissed: Set<string>): Req[] {
+  const key = occurrenceKey(ringId, at);
+  if (dismissed.has(key)) return [];
+  const out = [dateReq(`alarm:${ringId}:${key}:0`, at, ringContent(ringId, title, body, 0, key), CHANNEL.alarm, 'alarmClock')];
+  if (dayIndex <= 2) {
+    for (let r = 1; r <= ALARM_REPEATS; r++) {
+      const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
+      out.push(dateReq(`alarm:${ringId}:${key}:${r}`, rt, ringContent(ringId, title, body, r, key), CHANNEL.alarm, 'alarmClock'));
+    }
+  }
+  return out;
+}
+
+function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: Date): Req[] {
+  const out: Req[] = [];
+  const dismissed = new Set(data.dismissedAlarms);
+  const s = data.settings;
+  const hmap = holidayMap(data);
+  for (let i = 0; i < 14; i++) {
+    const day = addDays(startOfDay(now), i);
+    for (const it of activitiesOn(data, day)) {
+      const a = it.activity;
+      if (!a.alarmStyle || a.remindBefore < 0) continue;
+      const at = new Date(it.start.getTime() - a.remindBefore * 60000);
+      if (at <= now) continue;
+      const body = [
+        a.remindBefore ? `อีก ${a.remindBefore} นาที • ${a.start}` : `เริ่ม ${a.start}`,
+        a.location && `📍 ${a.location}`,
+      ].filter(Boolean).join(' ');
+      out.push(...ringRequests(`act:${a.id}`, at, `${a.emoji} ${a.title}`, body, i, dismissed));
+    }
+    if (s.classAlarmStyle && s.classReminderMin > 0 && inSemester(data, day) && !(s.skipClassOnHoliday && hmap.has(ymd(day)))) {
+      for (const c of classesOn(data, day)) {
+        const at = new Date(c.start.getTime() - s.classReminderMin * 60000);
+        if (at <= now) continue;
+        const body = `อีก ${s.classReminderMin} นาที • ${c.session.start}–${c.session.end}${c.room ? ` • ห้อง ${c.room}` : ''}`;
+        out.push(...ringRequests(`class:${c.session.id}`, at, c.subject.name, body, i, dismissed));
+      }
+    }
+  }
+  return out;
 }
 
 /** คีย์ของการปลุกแต่ละครั้ง ใช้จำว่าผู้ใช้กดปิดแล้ว */
@@ -198,12 +255,12 @@ function buildAlarmRequests(data: AppData & { dismissedAlarms: string[] }, now: 
       const key = occurrenceKey(alarm.id, at);
       if (dismissed.has(key)) continue;
       if (!durable) {
-        dated.push(dateReq(`alarm:${alarm.id}:${key}:0`, at, alarmContent(alarm), CHANNEL.alarm, 'alarmClock'));
+        dated.push(dateReq(`alarm:${alarm.id}:${key}:0`, at, alarmContent(alarm, 0, key), CHANNEL.alarm, 'alarmClock'));
       }
       if (i <= 2) {
         for (let r = 1; r <= ALARM_REPEATS; r++) {
           const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
-          dated.push(dateReq(`alarm:${alarm.id}:${key}:${r}`, rt, alarmContent(alarm, r), CHANNEL.alarm, 'alarmClock'));
+          dated.push(dateReq(`alarm:${alarm.id}:${key}:${r}`, rt, alarmContent(alarm, r, key), CHANNEL.alarm, 'alarmClock'));
         }
       }
       if (alarm.days.length === 0 && alarm.mode === 'fixed') break; // ครั้งเดียว
@@ -228,7 +285,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       const title = `${c.subject.code ? c.subject.code + ' ' : ''}${c.subject.name}`;
       const body = `${c.session.start}–${c.session.end}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
       const before = new Date(c.start.getTime() - s.classReminderMin * 60000);
-      if (s.classReminderMin > 0 && before > now) {
+      if (s.classReminderMin > 0 && before > now && !s.classAlarmStyle) {
         out.push(
           dateReq(`class:${c.session.id}:${ymd(day)}`, before, {
             title: `📚 อีก ${s.classReminderMin} นาทีเรียน ${title}`,
@@ -247,6 +304,24 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
           }, CHANNEL.class),
         );
       }
+    }
+  }
+
+  // ---- กิจกรรม (แบบแจ้งเตือนปกติ) ----
+  for (let i = 0; i < 14; i++) {
+    const day = addDays(startOfDay(now), i);
+    for (const it of activitiesOn(data, day)) {
+      const a = it.activity;
+      if (a.alarmStyle || a.remindBefore < 0) continue;
+      const at = new Date(it.start.getTime() - a.remindBefore * 60000);
+      if (at <= now) continue;
+      out.push(
+        dateReq(`act:${a.id}:${ymd(day)}`, at, {
+          title: `${a.emoji} ${a.remindBefore ? `อีก ${a.remindBefore} นาที: ` : ''}${a.title}`,
+          body: [`${a.start}${a.end ? `–${a.end}` : ''}`, a.location && `📍 ${a.location}`].filter(Boolean).join(' • '),
+          data: { type: 'activity', activityId: a.id },
+        }, CHANNEL.task),
+      );
     }
   }
 
@@ -365,7 +440,8 @@ async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Prom
   const now = new Date();
   const limit = Platform.OS === 'ios' ? IOS_LIMIT : ANDROID_LIMIT;
   const ephemeralCount = existing.filter((n) => n.identifier.startsWith(EPHEMERAL)).length;
-  const { weekly, dated: alarmDated } = buildAlarmRequests(data, now);
+  const { weekly, dated: alarmOnly } = buildAlarmRequests(data, now);
+  const alarmDated = [...alarmOnly, ...buildRingRequests(data, now)];
   const others = buildOtherRequests(data, now);
 
   // นาฬิกาปลุกสำคัญที่สุด ที่เหลือเรียงตามเวลาที่ใกล้ที่สุดก่อน

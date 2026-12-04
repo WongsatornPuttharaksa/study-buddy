@@ -78,6 +78,40 @@ export interface Alarm {
   challenge: boolean;
 }
 
+export interface Activity {
+  id: string;
+  title: string;
+  emoji: string;
+  color: string;
+  location?: string;
+  note?: string;
+  /** once = ครั้งเดียว (ใช้ date), weekly = ทุกสัปดาห์ (ใช้ days) */
+  repeat: 'once' | 'weekly';
+  date?: YMD;
+  days: Weekday[];
+  start: HHMM;
+  end?: HHMM;
+  /** เตือนล่วงหน้ากี่นาที, -1 = ไม่เตือน */
+  remindBefore: number;
+  /** เตือนแบบนาฬิกาปลุก (เสียงปลุก + หน้าจอปลุก + ปลุกซ้ำจนกว่าจะปิด) */
+  alarmStyle: boolean;
+  skipHolidays: boolean;
+}
+
+export interface ActivityLog {
+  id: string;
+  title: string;
+  emoji: string;
+  color: string;
+  activityId?: string;
+  date: YMD;
+  time?: HHMM;
+  minutes?: number;
+  mood?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface Holiday {
   date: YMD;
   name: string;
@@ -93,6 +127,8 @@ export interface FocusLog {
 
 export interface Settings {
   classReminderMin: number;
+  /** เตือนคาบเรียนแบบนาฬิกาปลุก */
+  classAlarmStyle: boolean;
   /** เตือนอีกครั้งเมื่อคาบเริ่ม */
   remindAtStart: boolean;
   /** ไม่เตือนคาบเรียนในวันหยุด */

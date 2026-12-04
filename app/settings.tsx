@@ -127,6 +127,13 @@ export default function SettingsScreen() {
             />
           ))}
         </View>
+        <ToggleRow
+          icon="alarm-outline"
+          label="เตือนคาบเรียนแบบนาฬิกาปลุก"
+          hint="เสียงปลุก + หน้าจอปลุก + ปลุกซ้ำจนกว่าจะกดปิด"
+          value={settings.classAlarmStyle}
+          onChange={(v) => updateSettings({ classAlarmStyle: v })}
+        />
         <ToggleRow label="เตือนอีกครั้งตอนเริ่มคาบ" value={settings.remindAtStart} onChange={(v) => updateSettings({ remindAtStart: v })} />
         <ToggleRow
           label="ไม่เตือนคาบเรียนในวันหยุด"

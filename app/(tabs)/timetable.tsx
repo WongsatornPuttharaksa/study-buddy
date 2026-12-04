@@ -2,6 +2,7 @@ import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
+import { ActivityLogList, ActivitySchedule } from '@/src/components/ActivityViews';
 import { Badge, Button, Card, EmptyState, IconButton, Screen, Segmented, T } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { useApp } from '@/src/store';
@@ -12,9 +13,52 @@ import { DAY_COLORS, DAY_NAMES_TH, DAY_SHORT_TH, toMinutes, WEEK_ORDER } from '@
 
 const HOUR_H = 56;
 
-export default function TimetableScreen() {
-  const t = useTheme();
+type Section = 'class' | 'activity' | 'log';
+
+export default function ScheduleTab() {
   const navigation = useNavigation();
+  const [section, setSection] = useState<Section>('class');
+  const hasSessions = useApp((s) => s.sessions.length > 0);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', gap: 4, marginRight: 12 }}>
+          {section === 'class' && <IconButton icon="camera-outline" onPress={() => router.push('/import')} />}
+          <IconButton
+            icon="add-circle"
+            size={26}
+            onPress={() =>
+              section === 'class'
+                ? router.push({ pathname: '/subject/[id]', params: { id: 'new' } })
+                : section === 'activity'
+                  ? router.push({ pathname: '/activity/[id]', params: { id: 'new' } })
+                  : router.push({ pathname: '/log/[id]', params: { id: 'new' } })
+            }
+          />
+        </View>
+      ),
+    });
+  }, [navigation, section, hasSessions]);
+
+  return (
+    <Screen>
+      <Segmented
+        value={section}
+        onChange={setSection}
+        options={[
+          { key: 'class', label: 'เรียน', icon: 'school-outline' },
+          { key: 'activity', label: 'กิจกรรม', icon: 'flag-outline' },
+          { key: 'log', label: 'บันทึก', icon: 'journal-outline' },
+        ]}
+      />
+      {section === 'class' ? <ClassTimetable /> : section === 'activity' ? <ActivitySchedule /> : <ActivityLogList />}
+    </Screen>
+  );
+}
+
+function ClassTimetable() {
+  const t = useTheme();
   const now = useNow(60000);
   const { subjects, sessions } = useApp();
   const [view, setView] = useState<'list' | 'grid'>('list');
@@ -38,21 +82,9 @@ export default function TimetableScreen() {
     Share.share({ message: lines.join('\n') });
   };
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <View style={{ flexDirection: 'row', gap: 4, marginRight: 12 }}>
-          {sessions.length > 0 && <IconButton icon="share-outline" onPress={shareTimetable} />}
-          <IconButton icon="camera-outline" onPress={() => router.push('/import')} />
-          <IconButton icon="add-circle" size={26} onPress={() => router.push({ pathname: '/subject/[id]', params: { id: 'new' } })} />
-        </View>
-      ),
-    });
-  });
-
   if (subjects.length === 0) {
     return (
-      <Screen>
+      <>
         <EmptyState
           icon="grid-outline"
           title="ยังไม่มีรายวิชา"
@@ -64,7 +96,7 @@ export default function TimetableScreen() {
             </View>
           }
         />
-      </Screen>
+      </>
     );
   }
 
@@ -72,7 +104,7 @@ export default function TimetableScreen() {
   const days = WEEK_ORDER.filter((d) => hasWeekend || (d !== 0 && d !== 6));
 
   return (
-    <Screen>
+    <>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <Segmented
@@ -119,8 +151,9 @@ export default function TimetableScreen() {
         <WeekGrid days={days} sessions={sessions} conflicts={conflicts} />
       )}
 
-      <T sub size={12} style={{ textAlign: 'center', marginTop: 8 }}>แตะที่วิชาเพื่อแก้ไข • กดปุ่ม 📷 ด้านบนเพื่อนำเข้าเพิ่ม</T>
-    </Screen>
+      <Button small variant="soft" icon="share-outline" title="แชร์ตารางเรียน" onPress={shareTimetable} />
+      <T sub size={12} style={{ textAlign: 'center' }}>แตะที่วิชาเพื่อแก้ไข • กดปุ่ม 📷 ด้านบนเพื่อนำเข้าเพิ่ม</T>
+    </>
   );
 }
 

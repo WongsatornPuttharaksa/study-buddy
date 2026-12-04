@@ -16,6 +16,7 @@ import {
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
+import { findRingable } from '@/src/utils/schedule';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -42,13 +43,16 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   const state = useApp.getState();
 
   if (data?.type === 'alarm' && data.alarmId) {
-    const alarm = state.alarms.find((a) => a.id === data.alarmId);
+    const alarm = findRingable(state, data.alarmId);
     if (action === 'snooze' && alarm) {
       await scheduleSnooze(alarm);
       return;
     }
     if (ringState.activeAlarmId === data.alarmId && action !== 'stop') return;
-    router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId, stop: action === 'stop' ? '1' : '' } });
+    router.push({
+      pathname: '/alarm-ring',
+      params: { alarmId: data.alarmId, key: data.key ?? '', stop: action === 'stop' ? '1' : '' },
+    });
     return;
   }
   if (data?.type === 'task' && data.taskId) {
@@ -62,6 +66,10 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   }
   if (data?.type === 'note' && data.noteId) {
     router.push({ pathname: '/note/[id]', params: { id: data.noteId } });
+    return;
+  }
+  if (data?.type === 'activity') {
+    router.push('/timetable');
     return;
   }
   if (data?.type === 'holiday') {
@@ -110,6 +118,7 @@ export default function RootLayout() {
         state.tasks === prev.tasks &&
         state.notes === prev.notes &&
         state.alarms === prev.alarms &&
+        state.activities === prev.activities &&
         state.customHolidays === prev.customHolidays &&
         state.disabledHolidays === prev.disabledHolidays &&
         state.settings === prev.settings &&
@@ -143,7 +152,7 @@ export default function RootLayout() {
     const recvSub = Notifications.addNotificationReceivedListener((n) => {
       const data = n.request.content.data as Record<string, string | undefined>;
       if (data?.type === 'alarm' && data.alarmId && !ringState.activeAlarmId) {
-        router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId } });
+        router.push({ pathname: '/alarm-ring', params: { alarmId: data.alarmId, key: data.key ?? '' } });
       }
     });
 
@@ -184,6 +193,8 @@ export default function RootLayout() {
           <Stack.Screen name="note/[id]" options={{ title: 'โน้ต', presentation: 'modal' }} />
           <Stack.Screen name="task/[id]" options={{ title: 'งาน / สอบ', presentation: 'modal' }} />
           <Stack.Screen name="alarm/[id]" options={{ title: 'ตั้งปลุก', presentation: 'modal' }} />
+          <Stack.Screen name="activity/[id]" options={{ title: 'กิจกรรม', presentation: 'modal' }} />
+          <Stack.Screen name="log/[id]" options={{ title: 'บันทึกกิจกรรม', presentation: 'modal' }} />
           <Stack.Screen name="holidays" options={{ title: 'วันหยุด' }} />
           <Stack.Screen name="focus" options={{ title: 'โหมดโฟกัส' }} />
           <Stack.Screen name="settings" options={{ title: 'ตั้งค่า' }} />

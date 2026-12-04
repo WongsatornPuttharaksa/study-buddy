@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { THAI_PUBLIC_HOLIDAYS } from '@/src/data/thaiHolidays';
 import type {
+  Activity,
+  ActivityLog,
   Alarm,
   ClassSession,
   FocusLog,
@@ -26,6 +28,7 @@ export const NOTE_COLORS = ['#FFF4B8', '#FFDCE0', '#D7F5E3', '#DCEBFF', '#EDE4FF
 export const DEFAULT_SETTINGS: Settings = {
   classReminderMin: 10,
   remindAtStart: false,
+  classAlarmStyle: false,
   skipClassOnHoliday: true,
   holidayNotify: true,
   holidayNotifyTime: '18:00',
@@ -45,6 +48,8 @@ export interface AppData {
   notes: Note[];
   tasks: Task[];
   alarms: Alarm[];
+  activities: Activity[];
+  activityLogs: ActivityLog[];
   customHolidays: Holiday[];
   /** วันหยุดราชการที่ผู้ใช้ปิดไว้ (เช่น โรงเรียนไม่หยุดวันแรงงาน) */
   disabledHolidays: YMD[];
@@ -69,6 +74,11 @@ interface AppState extends AppData {
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
 
+  saveActivity: (a: Activity) => void;
+  deleteActivity: (id: string) => void;
+  saveLog: (l: ActivityLog) => void;
+  deleteLog: (id: string) => void;
+
   saveAlarm: (alarm: Alarm) => void;
   deleteAlarm: (id: string) => void;
   toggleAlarm: (id: string) => void;
@@ -89,6 +99,8 @@ const EMPTY: AppData = {
   notes: [],
   tasks: [],
   alarms: [],
+  activities: [],
+  activityLogs: [],
   customHolidays: [],
   disabledHolidays: [],
   focusLogs: [],
@@ -162,6 +174,15 @@ export const useApp = create<AppState>()(
       toggleTask: (id) =>
         set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) })),
 
+      saveActivity: (a) => set((s) => ({ activities: upsert(s.activities, a) })),
+      deleteActivity: (id) =>
+        set((s) => ({
+          activities: s.activities.filter((x) => x.id !== id),
+          activityLogs: s.activityLogs.map((l) => (l.activityId === id ? { ...l, activityId: undefined } : l)),
+        })),
+      saveLog: (l) => set((s) => ({ activityLogs: upsert(s.activityLogs, l).slice(-1000) })),
+      deleteLog: (id) => set((s) => ({ activityLogs: s.activityLogs.filter((x) => x.id !== id) })),
+
       saveAlarm: (alarm) => set((s) => ({ alarms: upsert(s.alarms, alarm) })),
       deleteAlarm: (id) => set((s) => ({ alarms: s.alarms.filter((x) => x.id !== id) })),
       toggleAlarm: (id) =>
@@ -211,6 +232,8 @@ export const useApp = create<AppState>()(
         notes: s.notes,
         tasks: s.tasks,
         alarms: s.alarms,
+        activities: s.activities,
+        activityLogs: s.activityLogs,
         customHolidays: s.customHolidays,
         disabledHolidays: s.disabledHolidays,
         focusLogs: s.focusLogs,

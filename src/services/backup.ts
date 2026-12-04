@@ -12,6 +12,8 @@ const KEYS: (keyof AppData)[] = [
   'notes',
   'tasks',
   'alarms',
+  'activities',
+  'activityLogs',
   'customHolidays',
   'disabledHolidays',
   'focusLogs',

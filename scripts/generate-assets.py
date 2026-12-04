@@ -111,9 +111,9 @@ def main():
     print("alarm.wav")
     rate = 22050
     frames = bytearray()
-    # จังหวะ "ติ๊ด ติ๊ด ติ๊ด ติ๊ด — " สองโทน ยาว 8 วินาที
+    # จังหวะ "ติ๊ด ติ๊ด ติ๊ด ติ๊ด — " สองโทน ยาว ~27 วินาที (iOS เล่นเสียงแจ้งเตือนได้ไม่เกิน 30 วินาที)
     pattern = []
-    for _ in range(8):
+    for _ in range(25):
         for f in (988, 1319, 988, 1319):
             pattern.append((f, 0.11))
             pattern.append((0, 0.05))
