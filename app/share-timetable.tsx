@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
@@ -17,7 +17,7 @@ export default function ShareTimetable() {
   const { subjects, sessions } = useApp();
   const [withTeacher, setWithTeacher] = useState(true);
   const [busy, setBusy] = useState(false);
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
 
   const code = useMemo(() => encodeTimetable(subjects, sessions, withTeacher), [subjects, sessions, withTeacher]);
   const qrOk = useMemo(() => buildQR(code) !== null, [code]);
