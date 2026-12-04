@@ -110,4 +110,6 @@ export interface Settings {
   breakMinutes: number;
   haptics: boolean;
   onboarded: boolean;
+  themeMode: 'system' | 'light' | 'dark';
+  accent: 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange';
 }

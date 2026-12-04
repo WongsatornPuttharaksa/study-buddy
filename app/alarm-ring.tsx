@@ -10,6 +10,7 @@ import { useNow } from '@/src/hooks';
 import { cancelAlarmRepeats, occurrenceKey, scheduleSnooze } from '@/src/services/notifications';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
+import { tint, useTheme } from '@/src/theme';
 import type { Alarm } from '@/src/types';
 import { alarmTimeOn, classesOn, holidaysOn } from '@/src/utils/schedule';
 import { addDays, atTime, DAY_NAMES_TH, formatThaiDate, formatTime, startOfDay, ymd } from '@/src/utils/time';
@@ -37,6 +38,9 @@ function currentOccurrence(alarm: Alarm, now: Date): Date | null {
 
 export default function AlarmRing() {
   useKeepAwake();
+  const t = useTheme();
+  const fg = t.onPrimary;
+  const soft = tint(t.onPrimary, 0.14);
   const params = useLocalSearchParams<{ alarmId?: string; preview?: string; label?: string; challenge?: string; stop?: string }>();
   const now = useNow(1000);
   const state = useApp();
@@ -155,22 +159,22 @@ export default function AlarmRing() {
   }, [ymd(today), state.sessions, state.tasks]);
 
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView style={[styles.root, { backgroundColor: t.primary }]}>
       <View style={{ alignItems: 'center', gap: 6, marginTop: 40 }}>
-        <T size={18} color="#ffffffcc">⏰ {label}</T>
-        <T size={84} weight="800" color="#fff" style={{ letterSpacing: 2 }}>{formatTime(now)}</T>
-        <T size={16} color="#ffffffcc">วัน{DAY_NAMES_TH[now.getDay()]} {formatThaiDate(now)}</T>
+        <T size={18} color={tint(fg, 0.8)}>⏰ {label}</T>
+        <T size={84} weight="800" color={fg} style={{ letterSpacing: 2 }}>{formatTime(now)}</T>
+        <T size={16} color={tint(fg, 0.8)}>วัน{DAY_NAMES_TH[now.getDay()]} {formatThaiDate(now)}</T>
       </View>
 
-      <View style={styles.summary}>
-        <T color="#fff" size={15} style={{ textAlign: 'center', lineHeight: 22 }}>{summary}</T>
+      <View style={[styles.summary, { backgroundColor: soft }]}>
+        <T color={fg} size={15} style={{ textAlign: 'center', lineHeight: 22 }}>{summary}</T>
       </View>
 
       <View style={{ gap: 14, width: '100%' }}>
         {needChallenge && (
-          <View style={styles.challenge}>
-            <T color="#fff" weight="700" size={14}>แก้โจทย์เพื่อปิดปลุก 🧮</T>
-            <T color="#fff" weight="800" size={30}>{problem.text}</T>
+          <View style={[styles.challenge, { backgroundColor: soft }]}>
+            <T color={fg} weight="700" size={14}>แก้โจทย์เพื่อปิดปลุก 🧮</T>
+            <T color={fg} weight="800" size={30}>{problem.text}</T>
             <TextInput
               value={answer}
               onChangeText={(v) => {
@@ -179,20 +183,20 @@ export default function AlarmRing() {
               }}
               keyboardType="number-pad"
               placeholder="คำตอบ"
-              placeholderTextColor="#ffffff88"
-              style={styles.answer}
+              placeholderTextColor={tint(fg, 0.5)}
+              style={[styles.answer, { backgroundColor: soft, color: fg }]}
               onSubmitEditing={stop}
             />
-            {wrong && <T color="#FFD1D1" size={13}>ผิด ลองข้อใหม่นะ 😜</T>}
+            {wrong && <T color={tint(fg, 0.85)} size={13}>ผิด ลองข้อใหม่นะ 😜</T>}
           </View>
         )}
         {(alarm || preview) && (
-          <Pressable onPress={snooze} style={({ pressed }) => [styles.snooze, pressed && { opacity: 0.8 }]}>
-            <T color="#fff" weight="800" size={18}>😴 เลื่อนปลุก {alarm?.snoozeMin ?? 5} นาที</T>
+          <Pressable onPress={snooze} style={({ pressed }) => [styles.snooze, { backgroundColor: soft }, pressed && { opacity: 0.8 }]}>
+            <T color={fg} weight="800" size={18}>😴 เลื่อนปลุก {alarm?.snoozeMin ?? 5} นาที</T>
           </Pressable>
         )}
-        <Pressable onPress={stop} style={({ pressed }) => [styles.stop, pressed && { opacity: 0.85 }]}>
-          <T color="#5B5BD6" weight="800" size={18}>{needChallenge ? 'ส่งคำตอบ & ปิดปลุก' : 'ปิดปลุก'}</T>
+        <Pressable onPress={stop} style={({ pressed }) => [styles.stop, { backgroundColor: fg }, pressed && { opacity: 0.85 }]}>
+          <T color={t.primary} weight="800" size={18}>{needChallenge ? 'ส่งคำตอบ & ปิดปลุก' : 'ปิดปลุก'}</T>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -200,12 +204,10 @@ export default function AlarmRing() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#3E3EB8', alignItems: 'center', justifyContent: 'space-between', padding: 24 },
-  summary: { backgroundColor: '#ffffff1f', borderRadius: 20, padding: 16, width: '100%' },
-  challenge: { backgroundColor: '#ffffff1f', borderRadius: 20, padding: 16, alignItems: 'center', gap: 8 },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'space-between', padding: 24 },
+  summary: { borderRadius: 20, padding: 16, width: '100%' },
+  challenge: { borderRadius: 20, padding: 16, alignItems: 'center', gap: 8 },
   answer: {
-    backgroundColor: '#ffffff26',
-    color: '#fff',
     fontSize: 26,
     fontWeight: '800',
     textAlign: 'center',
@@ -213,6 +215,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     width: '60%',
   },
-  snooze: { backgroundColor: '#ffffff2e', borderRadius: 999, paddingVertical: 18, alignItems: 'center' },
-  stop: { backgroundColor: '#fff', borderRadius: 999, paddingVertical: 18, alignItems: 'center' },
+  snooze: { borderRadius: 999, paddingVertical: 18, alignItems: 'center' },
+  stop: { borderRadius: 999, paddingVertical: 18, alignItems: 'center' },
 });

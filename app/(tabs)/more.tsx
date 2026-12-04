@@ -90,6 +90,8 @@ export default function MoreScreen() {
           }
         />
         <Divider />
+        <ListRow icon="color-palette-outline" label="ธีม & สี (สว่าง / มืด / ขาวดำ)" onPress={() => router.push('/settings')} color={t.primary} />
+        <Divider />
         <ListRow icon="settings-outline" label="ตั้งค่า" onPress={() => router.push('/settings')} color={t.sub} />
       </Card>
 

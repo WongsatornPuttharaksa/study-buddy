@@ -44,7 +44,7 @@ export function Screen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const content = [{ padding: padded ? 16 : 0, paddingBottom: insets.bottom + 96, gap: 12 }, style];
+  const content = [{ padding: padded ? 16 : 0, paddingBottom: insets.bottom + 96, gap: 14 }, style];
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: t.bg }, content]}>{children}</View>;
   return (
     <ScrollView
@@ -52,6 +52,8 @@ export function Screen({
       contentContainerStyle={content}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic"
+      showsVerticalScrollIndicator={false}
     >
       {children}
     </ScrollView>
@@ -74,17 +76,26 @@ export function Card({
   const t = useTheme();
   const base: StyleProp<ViewStyle> = [
     styles.card,
-    { backgroundColor: t.card, borderColor: t.border },
-    accent ? { borderLeftWidth: 5, borderLeftColor: accent } : null,
+    t.shadow,
+    { backgroundColor: t.card, borderColor: t.dark ? t.border : 'transparent' },
+    accent ? { paddingLeft: 20 } : null,
     style,
   ];
-  if (!onPress && !onLongPress) return <View style={base}>{children}</View>;
+  const bar = accent ? <View pointerEvents="none" style={[styles.accentBar, { backgroundColor: accent }]} /> : null;
+  if (!onPress && !onLongPress)
+    return (
+      <View style={base}>
+        {bar}
+        {children}
+      </View>
+    );
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [base, pressed && { opacity: 0.75, transform: [{ scale: 0.99 }] }]}
+      style={({ pressed }) => [base, pressed && { opacity: 0.85, transform: [{ scale: 0.985 }] }]}
     >
+      {bar}
       {children}
     </Pressable>
   );
@@ -150,7 +161,14 @@ export function Button({
       }}
       style={({ pressed }) => [
         styles.button,
-        small && { paddingVertical: 8, paddingHorizontal: 12 },
+        variant === 'primary' && !t.dark && {
+          shadowColor: t.primary,
+          shadowOpacity: 0.3,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 3,
+        },
+        small && { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 12 },
         { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
         style,
       ]}
@@ -218,13 +236,25 @@ export function Chip({
         haptic();
         onPress?.();
       }}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
-        { borderColor: active ? c : t.border, backgroundColor: active ? tint(c, 0.16) : t.card },
+        {
+          borderColor: active ? c : t.border,
+          backgroundColor: active ? (color ? tint(c, t.dark ? 0.3 : 0.16) : c) : t.card,
+          opacity: pressed ? 0.8 : 1,
+        },
       ]}
     >
-      {icon && <Ionicons name={icon} size={14} color={active ? c : t.sub} />}
-      <Text style={{ color: active ? c : t.sub, fontWeight: active ? '700' : '500', fontSize: 13 }}>{label}</Text>
+      {icon && <Ionicons name={icon} size={14} color={active ? (color ? c : t.onPrimary) : t.sub} />}
+      <Text
+        style={{
+          color: active ? (color ? (t.dark ? t.text : c) : t.onPrimary) : t.text,
+          fontWeight: active ? '700' : '500',
+          fontSize: 13,
+        }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -239,7 +269,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label?: str
         {...props}
         style={[
           styles.input,
-          { color: t.text, backgroundColor: t.card, borderColor: t.border },
+          { color: t.text, backgroundColor: t.cardAlt, borderColor: t.cardAlt },
           props.multiline && { minHeight: 90, textAlignVertical: 'top' },
           style,
         ]}
@@ -251,7 +281,7 @@ export function Field({ label, style, ...props }: TextInputProps & { label?: str
 export function SectionTitle({ title, action }: { title: string; action?: ReactNode }) {
   return (
     <View style={styles.sectionTitle}>
-      <T size={17} weight="700">{title}</T>
+      <T size={19} weight="800">{title}</T>
       {action}
     </View>
   );
@@ -370,36 +400,79 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
   );
 }
 
+export function Segmented<K extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { key: K; label: string; icon?: IconName }[];
+  value: K;
+  onChange: (k: K) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.segment, { backgroundColor: t.cardAlt }]}>
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => {
+              haptic();
+              onChange(o.key);
+            }}
+            style={[styles.segmentItem, on && [{ backgroundColor: t.card }, t.shadow]]}
+          >
+            {o.icon && <Ionicons name={o.icon} size={16} color={on ? t.primary : t.sub} />}
+            <Text style={{ color: on ? t.text : t.sub, fontWeight: on ? '700' : '500', fontSize: 13 }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 18,
-    padding: 14,
+    borderRadius: 22,
+    padding: 16,
     borderWidth: StyleSheet.hairlineWidth,
     gap: 6,
+  },
+  accentBar: { position: 'absolute', left: 8, top: 14, bottom: 14, width: 4, borderRadius: 2 },
+  segment: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
+  segmentItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 11,
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 13,
+    paddingVertical: 14,
     paddingHorizontal: 18,
-    borderRadius: 14,
+    borderRadius: 16,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 99,
     borderWidth: 1,
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
     fontSize: 15,
   },
   sectionTitle: {
@@ -411,5 +484,5 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 10, paddingVertical: 36, paddingHorizontal: 24 },
   emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  rowIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  rowIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

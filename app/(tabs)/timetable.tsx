@@ -2,7 +2,7 @@ import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, EmptyState, IconButton, Screen, T } from '@/src/components/ui';
+import { Badge, Button, Card, EmptyState, IconButton, Screen, Segmented, T } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
@@ -74,11 +74,18 @@ export default function TimetableScreen() {
   return (
     <Screen>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Chip label="รายวัน" icon="list" active={view === 'list'} onPress={() => setView('list')} />
-        <Chip label="ตารางสัปดาห์" icon="grid" active={view === 'grid'} onPress={() => setView('grid')} />
-        <View style={{ flex: 1 }} />
-        <T sub size={12}>
-          {subjects.length} วิชา • {weeklyHours(sessions).toFixed(1)} ชม./สัปดาห์
+        <View style={{ flex: 1 }}>
+          <Segmented
+            value={view}
+            onChange={setView}
+            options={[
+              { key: 'list', label: 'รายวัน', icon: 'list' },
+              { key: 'grid', label: 'สัปดาห์', icon: 'grid' },
+            ]}
+          />
+        </View>
+        <T sub size={12} style={{ textAlign: 'right' }}>
+          {subjects.length} วิชา{'\n'}{weeklyHours(sessions).toFixed(1)} ชม./สัปดาห์
         </T>
       </View>
 

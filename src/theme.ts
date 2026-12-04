@@ -1,43 +1,18 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, type ViewStyle } from 'react-native';
 
-const light = {
-  bg: '#F6F6FB',
-  card: '#FFFFFF',
-  cardAlt: '#F0F0F7',
-  text: '#1C1C28',
-  sub: '#6B6B80',
-  border: '#E4E4EE',
-  primary: '#5B5BD6',
-  primarySoft: '#EDEDFC',
-  danger: '#E5484D',
-  success: '#30A46C',
-  warning: '#F76B15',
-  holiday: '#E93D82',
-  onPrimary: '#FFFFFF',
-};
+import { useApp } from '@/src/store';
 
-const dark: typeof light = {
-  bg: '#111118',
-  card: '#1C1C26',
-  cardAlt: '#262633',
-  text: '#F2F2F7',
-  sub: '#A0A0B4',
-  border: '#2E2E3D',
-  primary: '#8B8DFF',
-  primarySoft: '#2A2A4A',
-  danger: '#FF6369',
-  success: '#3DD68C',
-  warning: '#FF8B3E',
-  holiday: '#FF6BA6',
-  onPrimary: '#FFFFFF',
-};
+export type ThemeMode = 'system' | 'light' | 'dark';
+export type AccentKey = 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange';
 
-export type Theme = typeof light;
-
-export function useTheme(): Theme & { dark: boolean } {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? { ...dark, dark: true } : { ...light, dark: false };
-}
+export const ACCENTS: { key: AccentKey; name: string; light: string; dark: string }[] = [
+  { key: 'indigo', name: 'ม่วงคราม', light: '#5B5BD6', dark: '#8B8DFF' },
+  { key: 'mono', name: 'ขาวดำ', light: '#16161D', dark: '#F4F4F8' },
+  { key: 'blue', name: 'ฟ้า', light: '#0A7AFF', dark: '#4BA3FF' },
+  { key: 'green', name: 'เขียว', light: '#16A34A', dark: '#3DD68C' },
+  { key: 'pink', name: 'ชมพู', light: '#D6336C', dark: '#FF6BA6' },
+  { key: 'orange', name: 'ส้ม', light: '#EA580C', dark: '#FF8B3E' },
+];
 
 /** สีพื้นจางจากสีหลัก (ใส่ alpha แบบ hex) */
 export function tint(hex: string, alpha = 0.15): string {
@@ -45,4 +20,70 @@ export function tint(hex: string, alpha = 0.15): string {
     .toString(16)
     .padStart(2, '0');
   return hex.length === 7 ? hex + a : hex;
+}
+
+const base = {
+  light: {
+    bg: '#F3F4F8',
+    card: '#FFFFFF',
+    cardAlt: '#EEEFF4',
+    text: '#15151C',
+    sub: '#6E7080',
+    border: '#E4E5EC',
+    danger: '#E5484D',
+    success: '#2F9E62',
+    warning: '#E8590C',
+    holiday: '#E93D82',
+  },
+  dark: {
+    bg: '#0B0B10',
+    card: '#17171F',
+    cardAlt: '#22222C',
+    text: '#F4F4F8',
+    sub: '#9B9CAE',
+    border: '#272733',
+    danger: '#FF6369',
+    success: '#3DD68C',
+    warning: '#FF8B3E',
+    holiday: '#FF6BA6',
+  },
+};
+
+export type Theme = (typeof base)['light'] & {
+  primary: string;
+  primarySoft: string;
+  onPrimary: string;
+  dark: boolean;
+  mono: boolean;
+  shadow: ViewStyle;
+};
+
+export function buildTheme(dark: boolean, accent: AccentKey): Theme {
+  const a = ACCENTS.find((x) => x.key === accent) ?? ACCENTS[0];
+  const primary = dark ? a.dark : a.light;
+  const mono = a.key === 'mono';
+  return {
+    ...(dark ? base.dark : base.light),
+    primary,
+    primarySoft: tint(primary, dark ? 0.2 : 0.1),
+    onPrimary: mono && dark ? '#0B0B10' : '#FFFFFF',
+    dark,
+    mono,
+    shadow: dark
+      ? {}
+      : {
+          shadowColor: '#1A1A40',
+          shadowOpacity: 0.07,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 2,
+        },
+  };
+}
+
+export function useTheme(): Theme {
+  // useColorScheme สะท้อนค่าที่ตั้งผ่าน Appearance.setColorScheme ใน _layout แล้ว
+  const scheme = useColorScheme();
+  const accent = useApp((s) => s.settings.accent);
+  return buildTheme(scheme === 'dark', accent);
 }

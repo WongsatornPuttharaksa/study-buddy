@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, router } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { Appearance, AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import {
@@ -73,8 +73,17 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   }
 }
 
+function useApplyThemeMode(hydrated: boolean) {
+  const mode = useApp((s) => s.settings.themeMode);
+  useEffect(() => {
+    if (!hydrated) return;
+    Appearance.setColorScheme(mode === 'system' ? 'unspecified' : mode);
+  }, [hydrated, mode]);
+}
+
 export default function RootLayout() {
   const hydrated = useHydrated();
+  useApplyThemeMode(hydrated);
   const t = useTheme();
   const handled = useRef<string | null>(null);
 
@@ -157,7 +166,18 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider value={navTheme}>
         <StatusBar style={t.dark ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontWeight: '700' } }}>
+        <Stack
+          screenOptions={{
+            headerBackButtonDisplayMode: 'minimal',
+            headerTitleStyle: { fontWeight: '700', color: t.text },
+            headerTintColor: t.primary,
+            // iOS 26 ทำ header โปร่งใสเป็นค่าเริ่มต้น ทำให้บังเนื้อหา จึงบังคับให้ทึบ
+            headerTransparent: false,
+            headerStyle: { backgroundColor: t.bg },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: t.bg },
+          }}
+        >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="subject/[id]" options={{ title: 'รายวิชา', presentation: 'modal' }} />
           <Stack.Screen name="import" options={{ title: 'นำเข้าตารางเรียน', presentation: 'modal' }} />

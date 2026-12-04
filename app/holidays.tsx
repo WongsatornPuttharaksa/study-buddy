@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Alert, StyleSheet, Switch, View } from 'react-native';
 
 import { DateField, MonthCalendar } from '@/src/components/pickers';
-import { Badge, Button, Card, Chip, Field, haptic, IconButton, Screen, SectionTitle, T } from '@/src/components/ui';
+import { Badge, Button, Card, Chip, Field, haptic, IconButton, Screen, SectionTitle, Segmented, T } from '@/src/components/ui';
 import { HOLIDAY_DATA_LAST_YEAR, THAI_PUBLIC_HOLIDAYS } from '@/src/data/thaiHolidays';
 import { getActiveHolidays, useApp } from '@/src/store';
-import { useTheme } from '@/src/theme';
+import { tint, useTheme } from '@/src/theme';
 import type { YMD } from '@/src/types';
-import { addDays, DAY_NAMES_TH, formatThaiDate, parseYMD, relativeFromNow, startOfDay, ymd } from '@/src/utils/time';
+import { addDays, DAY_NAMES_TH, MONTH_SHORT_TH, parseYMD, relativeFromNow, startOfDay, ymd } from '@/src/utils/time';
 
 export default function HolidaysScreen() {
   const t = useTheme();
@@ -56,23 +56,31 @@ export default function HolidaysScreen() {
         </View>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Chip label="ที่กำลังจะมาถึง" active={filter === 'upcoming'} onPress={() => setFilter('upcoming')} />
-        <Chip label="ทั้งหมด" active={filter === 'all'} onPress={() => setFilter('all')} />
-        {selected && <Chip label="ล้างวันที่เลือก ✕" onPress={() => setSelected(undefined)} />}
-      </View>
+      <Segmented
+        value={filter}
+        onChange={setFilter}
+        options={[
+          { key: 'upcoming', label: 'ที่กำลังจะมาถึง', icon: 'time-outline' },
+          { key: 'all', label: 'ทั้งหมด', icon: 'list-outline' },
+        ]}
+      />
+      {selected && <Chip label="ล้างวันที่เลือก ✕" onPress={() => setSelected(undefined)} />}
 
       {list.length === 0 && <T sub>ไม่มีวันหยุดในช่วงนี้</T>}
       {list.slice(0, filter === 'upcoming' && !selected ? 12 : 200).map((h) => {
         const d = parseYMD(h.date);
         const off = h.kind === 'public' && disabledHolidays.includes(h.date);
         return (
-          <Card key={`${h.kind}-${h.date}-${h.name}`} accent={h.kind === 'public' ? t.holiday : t.primary} style={{ opacity: off ? 0.5 : 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <T weight="700">{h.name}</T>
+          <Card key={`${h.kind}-${h.date}-${h.name}`} style={{ opacity: off ? 0.5 : 1, paddingVertical: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <View style={[styles.tile, { backgroundColor: tint(h.kind === 'public' ? t.holiday : t.primary, t.dark ? 0.22 : 0.12) }]}>
+                <T size={11} weight="700" color={h.kind === 'public' ? t.holiday : t.primary}>{MONTH_SHORT_TH[d.getMonth()]}</T>
+                <T size={22} weight="800" color={h.kind === 'public' ? t.holiday : t.primary}>{d.getDate()}</T>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T weight="700" numberOfLines={2}>{h.name}</T>
                 <T sub size={13}>
-                  วัน{DAY_NAMES_TH[d.getDay()]} {formatThaiDate(d)} • {h.date === today ? 'วันนี้' : relativeFromNow(d, startOfDay(new Date()))}
+                  วัน{DAY_NAMES_TH[d.getDay()]} • {h.date === today ? 'วันนี้' : relativeFromNow(d, startOfDay(new Date()))}
                 </T>
               </View>
               {h.kind === 'public' ? (
@@ -105,3 +113,7 @@ export default function HolidaysScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tile: { width: 54, height: 58, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+});

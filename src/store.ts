@@ -35,6 +35,8 @@ export const DEFAULT_SETTINGS: Settings = {
   breakMinutes: 5,
   haptics: true,
   onboarded: false,
+  themeMode: 'system',
+  accent: 'indigo',
 };
 
 export interface AppData {

@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, T, type IconName } from '@/src/components/ui';
+import { T, type IconName } from '@/src/components/ui';
 import { ensurePermission, requestExactAlarm } from '@/src/services/notifications';
 import { useApp } from '@/src/store';
+import { tint, useTheme } from '@/src/theme';
 
 const FEATURES: { icon: IconName; title: string; desc: string }[] = [
   { icon: 'camera', title: 'ถ่ายรูปตารางเรียน', desc: 'อ่านวิชา วัน เวลา ให้อัตโนมัติ หรือกรอกเองก็ได้' },
@@ -16,7 +17,24 @@ const FEATURES: { icon: IconName; title: string; desc: string }[] = [
   { icon: 'timer', title: 'โหมดโฟกัส Pomodoro', desc: 'จับเวลาอ่านหนังสือ พร้อมสถิติรายวิชา' },
 ];
 
+function BigButton({ icon, title, onPress, filled }: { icon: IconName; title: string; onPress: () => void; filled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.big,
+        { backgroundColor: filled ? t.onPrimary : tint(t.onPrimary, 0.16), opacity: pressed ? 0.85 : 1 },
+      ]}
+    >
+      <Ionicons name={icon} size={20} color={filled ? t.primary : t.onPrimary} />
+      <T weight="800" color={filled ? t.primary : t.onPrimary}>{title}</T>
+    </Pressable>
+  );
+}
+
 export default function Welcome() {
+  const t = useTheme();
   const updateSettings = useApp((s) => s.updateSettings);
 
   const finish = async (next: 'import' | 'manual' | 'home') => {
@@ -29,34 +47,34 @@ export default function Welcome() {
   };
 
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView style={[styles.root, { backgroundColor: t.primary }]}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 18 }}>
         <View style={{ alignItems: 'center', gap: 8, marginTop: 12 }}>
-          <View style={styles.logo}>
-            <Ionicons name="school" size={44} color="#5B5BD6" />
+          <View style={[styles.logo, { backgroundColor: t.onPrimary }]}>
+            <Ionicons name="school" size={44} color={t.primary} />
           </View>
-          <T size={28} weight="800" color="#fff">StudyBuddy</T>
-          <T size={16} color="#ffffffcc">เพื่อนเรียนที่ไม่เคยลืม 📚</T>
+          <T size={28} weight="800" color={t.onPrimary}>StudyBuddy</T>
+          <T size={16} color={tint(t.onPrimary, 0.8)}>เพื่อนเรียนที่ไม่เคยลืม 📚</T>
         </View>
         {FEATURES.map((f) => (
           <View key={f.title} style={styles.feature}>
-            <View style={styles.featureIcon}>
-              <Ionicons name={f.icon} size={22} color="#fff" />
+            <View style={[styles.featureIcon, { backgroundColor: tint(t.onPrimary, 0.16) }]}>
+              <Ionicons name={f.icon} size={22} color={t.onPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <T weight="800" color="#fff">{f.title}</T>
-              <T size={13} color="#ffffffbb">{f.desc}</T>
+              <T weight="800" color={t.onPrimary}>{f.title}</T>
+              <T size={13} color={tint(t.onPrimary, 0.72)}>{f.desc}</T>
             </View>
           </View>
         ))}
         <View style={{ gap: 10, marginTop: 8 }}>
-          <Button icon="camera-outline" title="เริ่มจากรูปตารางเรียน" variant="soft" onPress={() => finish('import')} />
-          <Button icon="create-outline" title="กรอกวิชาเอง" variant="soft" onPress={() => finish('manual')} />
+          <BigButton filled icon="camera-outline" title="เริ่มจากรูปตารางเรียน" onPress={() => finish('import')} />
+          <BigButton icon="create-outline" title="กรอกวิชาเอง" onPress={() => finish('manual')} />
           <Pressable onPress={() => finish('home')} style={{ alignItems: 'center', padding: 12 }}>
-            <T weight="700" color="#fff">ไว้ทีหลัง</T>
+            <T weight="700" color={t.onPrimary}>ไว้ทีหลัง</T>
           </Pressable>
         </View>
-        <T size={12} color="#ffffff99" style={{ textAlign: 'center' }}>
+        <T size={12} color={tint(t.onPrimary, 0.6)} style={{ textAlign: 'center' }}>
           แอปจะขออนุญาตส่งการแจ้งเตือน เพื่อเตือนคาบเรียนและปลุก
         </T>
       </ScrollView>
@@ -65,8 +83,9 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#5B5BD6' },
-  logo: { width: 84, height: 84, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  root: { flex: 1 },
+  logo: { width: 84, height: 84, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+  big: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 16, borderRadius: 18 },
   feature: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  featureIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#ffffff2a', alignItems: 'center', justifyContent: 'center' },
+  featureIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

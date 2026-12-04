@@ -3,7 +3,7 @@ import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Badge, Card, Chip, EmptyState, Field, haptic, IconButton, Screen, T } from '@/src/components/ui';
+import { Badge, Card, Chip, EmptyState, Field, haptic, IconButton, Screen, Segmented, T } from '@/src/components/ui';
 import { useNow } from '@/src/hooks';
 import { useApp } from '@/src/store';
 import { tint, useTheme } from '@/src/theme';
@@ -32,10 +32,14 @@ export default function NotesTab() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="งาน / สอบ" icon="checkbox-outline" active={tab === 'tasks'} onPress={() => setTab('tasks')} />
-        <Chip label="โน้ตช่วยจำ" icon="document-text-outline" active={tab === 'notes'} onPress={() => setTab('notes')} />
-      </View>
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          { key: 'tasks', label: 'งาน / สอบ', icon: 'checkbox-outline' },
+          { key: 'notes', label: 'โน้ตช่วยจำ', icon: 'document-text-outline' },
+        ]}
+      />
       {tab === 'tasks' ? <TaskList /> : <NoteGrid />}
     </Screen>
   );

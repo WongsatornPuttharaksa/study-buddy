@@ -36,7 +36,7 @@ function FieldButton({ label, value, icon, onPress }: { label?: string; value: s
         onPress={onPress}
         style={({ pressed }) => [
           styles.fieldBtn,
-          { backgroundColor: t.card, borderColor: t.border, opacity: pressed ? 0.7 : 1 },
+          { backgroundColor: t.cardAlt, borderColor: t.cardAlt, opacity: pressed ? 0.7 : 1 },
         ]}
       >
         <Ionicons name={icon} size={18} color={t.primary} />
@@ -85,7 +85,7 @@ export function TimeField({ label, value, onChange }: { label?: string; value: H
                   }}
                   style={[styles.cell, x === h && { backgroundColor: t.primary }]}
                 >
-                  <Text style={{ fontSize: 18, fontWeight: '600', color: x === h ? '#fff' : t.text }}>{pad(x)}</Text>
+                  <Text style={{ fontSize: 18, fontWeight: '600', color: x === h ? t.onPrimary : t.text }}>{pad(x)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -102,7 +102,7 @@ export function TimeField({ label, value, onChange }: { label?: string; value: H
                   }}
                   style={[styles.cell, x === m && { backgroundColor: t.primary }]}
                 >
-                  <Text style={{ fontSize: 18, fontWeight: '600', color: x === m ? '#fff' : t.text }}>{pad(x)}</Text>
+                  <Text style={{ fontSize: 18, fontWeight: '600', color: x === m ? t.onPrimary : t.text }}>{pad(x)}</Text>
                 </Pressable>
               ))}
             </ScrollView>
@@ -231,7 +231,7 @@ export function MonthCalendar({
             >
               <Text
                 style={{
-                  color: isSel ? '#fff' : mark ? mark : d.getDay() === 0 || d.getDay() === 6 ? t.sub : t.text,
+                  color: isSel ? t.onPrimary : mark ? mark : d.getDay() === 0 || d.getDay() === 6 ? t.sub : t.text,
                   fontWeight: isSel || mark || key === today ? '700' : '500',
                 }}
               >
@@ -287,7 +287,7 @@ export function ColorPicker({ colors, value, onChange }: { colors: string[]; val
             { backgroundColor: c, borderColor: value === c ? t.text : 'transparent' },
           ]}
         >
-          {value === c && <Ionicons name="checkmark" size={18} color={t.dark ? '#000' : '#fff'} />}
+          {value === c && <Ionicons name="checkmark" size={18} color="#fff" />}
         </Pressable>
       ))}
     </View>
@@ -296,17 +296,17 @@ export function ColorPicker({ colors, value, onChange }: { colors: string[]; val
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { borderRadius: 22, padding: 18, gap: 14 },
+  sheet: { borderRadius: 28, padding: 20, gap: 16 },
   fieldBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
-  cell: { height: 40, marginVertical: 2, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  cell: { height: 42, marginVertical: 2, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   calHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
   calRow: { flexDirection: 'row' },
   calDow: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600' },

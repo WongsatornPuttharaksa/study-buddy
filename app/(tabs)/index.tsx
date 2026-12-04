@@ -47,19 +47,32 @@ export default function TodayScreen() {
 
   return (
     <Screen>
-      <View style={[styles.hero, { backgroundColor: t.primary }]}>
-        <T size={14} color="#ffffffcc">{greeting(now)}</T>
-        <T size={24} weight="800" color="#fff">
+      <View style={[styles.hero, { backgroundColor: t.primary }, t.shadow]}>
+        <View pointerEvents="none" style={[styles.blob, { backgroundColor: tint(t.onPrimary, 0.08), width: 220, height: 220, top: -90, right: -60 }]} />
+        <View pointerEvents="none" style={[styles.blob, { backgroundColor: tint(t.onPrimary, 0.06), width: 140, height: 140, bottom: -50, left: -30 }]} />
+        <View style={styles.rowBetween}>
+          <T size={14} weight="600" color={tint(t.onPrimary, 0.8)}>{greeting(now)}</T>
+          <View style={[styles.dayChip, { backgroundColor: tint(t.onPrimary, 0.16) }]}>
+            <View style={[styles.dayDot, { backgroundColor: DAY_COLORS[now.getDay()], borderColor: t.onPrimary }]} />
+            <T size={12} weight="700" color={t.onPrimary}>{formatThaiDate(now)}</T>
+          </View>
+        </View>
+        <T size={30} weight="800" color={t.onPrimary} style={{ marginTop: 6 }}>
           วัน{DAY_NAMES_TH[now.getDay()]}
         </T>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={[styles.dayDot, { backgroundColor: DAY_COLORS[now.getDay()] }]} />
-          <T color="#ffffffdd">{formatThaiDate(now, { long: true })}</T>
-        </View>
+        <T size={14} color={tint(t.onPrimary, 0.85)}>
+          {current
+            ? `กำลังเรียน ${current.subject.name}`
+            : todays.filter((c) => c.start > now).length
+              ? `เหลืออีก ${todays.filter((c) => c.start > now).length} คาบวันนี้`
+              : todays.length
+                ? 'เรียนครบทุกคาบแล้ววันนี้ 🎉'
+                : 'วันนี้ไม่มีเรียน'}
+        </T>
         <View style={styles.heroStats}>
           <HeroStat icon="book-outline" label="คาบวันนี้" value={String(todays.length)} />
           <HeroStat icon="checkbox-outline" label="งานค้าง" value={String(state.tasks.filter((x) => !x.done).length)} />
-          <HeroStat icon="flame-outline" label="โฟกัสวันนี้" value={`${focusToday}น.`} />
+          <HeroStat icon="flame-outline" label="นาทีโฟกัส" value={String(focusToday)} />
         </View>
       </View>
 
@@ -251,20 +264,23 @@ export default function TodayScreen() {
 }
 
 function HeroStat({ icon, label, value }: { icon: 'book-outline' | 'checkbox-outline' | 'flame-outline'; label: string; value: string }) {
+  const t = useTheme();
   return (
-    <View style={styles.heroStat}>
-      <Ionicons name={icon} size={16} color="#fff" />
-      <T weight="800" size={18} color="#fff">{value}</T>
-      <T size={11} color="#ffffffcc">{label}</T>
+    <View style={[styles.heroStat, { backgroundColor: tint(t.onPrimary, 0.14) }]}>
+      <Ionicons name={icon} size={16} color={tint(t.onPrimary, 0.85)} />
+      <T weight="800" size={22} color={t.onPrimary}>{value}</T>
+      <T size={11} weight="600" color={tint(t.onPrimary, 0.75)}>{label}</T>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 24, padding: 18, gap: 4 },
-  heroStats: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  heroStat: { flex: 1, backgroundColor: '#ffffff22', borderRadius: 14, padding: 10, gap: 2 },
-  dayDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: '#fff' },
+  hero: { borderRadius: 28, padding: 20, gap: 2, overflow: 'hidden' },
+  blob: { position: 'absolute', borderRadius: 999 },
+  dayChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99 },
+  heroStats: { flexDirection: 'row', gap: 8, marginTop: 16 },
+  heroStat: { flex: 1, borderRadius: 18, padding: 12, gap: 2 },
+  dayDot: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   timelineRow: { flexDirection: 'row', gap: 10 },
   timelineDotCol: { alignItems: 'center', width: 14, paddingTop: 4 },

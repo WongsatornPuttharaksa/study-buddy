@@ -18,10 +18,11 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.sub,
-        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
+        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.dark ? t.border : 'transparent', ...t.shadow },
         headerStyle: { backgroundColor: t.bg },
         headerShadowVisible: false,
-        headerTitleStyle: { fontWeight: '800', fontSize: 20 },
+        headerTitleStyle: { fontWeight: '800', fontSize: 22, color: t.text },
+        headerTitleAlign: 'left',
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
