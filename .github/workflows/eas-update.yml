@@ -1,0 +1,88 @@
+name: Publish to Expo Go (EAS Update)
+
+# ทุกครั้งที่ push เข้า main จะส่งแอปขึ้นเซิร์ฟเวอร์ Expo
+# เปิดใน Expo Go ได้ตลอด 24 ชม. โดยไม่ต้องเปิดคอม
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: eas-update
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::ยังไม่ได้ใส่ secret EXPO_TOKEN ใน Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      # ครั้งแรก: สร้างโปรเจกต์บน expo.dev แล้วบันทึก projectId กลับเข้า repo
+      - name: Link Expo project (first run only)
+        run: |
+          if ! node -e "process.exit(require('./app.json').expo?.extra?.eas?.projectId ? 0 : 1)"; then
+            eas init --non-interactive --force
+            node -e "
+              const fs = require('fs');
+              const cfg = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+              const id = cfg.expo.extra.eas.projectId;
+              cfg.expo.updates = { ...(cfg.expo.updates || {}), url: 'https://u.expo.dev/' + id };
+              fs.writeFileSync('app.json', JSON.stringify(cfg, null, 2) + '\n');
+            "
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app.json
+            git commit -m "chore: link Expo project for EAS Update"
+            git push
+          fi
+
+      - name: Ensure channel "main"
+        run: eas channel:create main --non-interactive || true
+
+      - name: Publish update
+        env:
+          MSG: ${{ github.event.head_commit.message || 'manual update' }}
+        run: eas update --channel main --platform all --message "$(echo "$MSG" | head -1)" --non-interactive
+
+      - name: Show Expo Go link
+        run: |
+          ID=$(node -p "require('./app.json').expo.extra.eas.projectId")
+          RT="exposdk:$(node -p "require('expo/package.json').version.split('.')[0]").0.0"
+          LINK="exp://u.expo.dev/$ID?runtime-version=$RT&channel-name=main"
+          QR="https://qr.expo.dev/eas-update?slug=exp&projectId=$ID&runtimeVersion=$RT&channel=main"
+          echo "EXPO_GO_LINK=$LINK"
+          echo "EXPO_GO_QR=$QR"
+          {
+            echo "## 📱 เปิดใน Expo Go"
+            echo ""
+            echo "สแกน QR ด้วยกล้อง iPhone หรือ Expo Go บน Android"
+            echo ""
+            echo "![QR]($QR)"
+            echo ""
+            echo "ลิงก์: \`$LINK\`"
+          } >> "$GITHUB_STEP_SUMMARY"
