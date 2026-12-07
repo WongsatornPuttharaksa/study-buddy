@@ -90,7 +90,8 @@ export function Card({
   const bd = typeof flat.borderColor === 'string' ? flat.borderColor : undefined;
   const base: StyleProp<ViewStyle> = [
     styles.card,
-    t.shadow,
+    // การ์ดสี (มีพื้นกำหนดเอง) ไม่ใส่เงา กันกรอบเงาซ้อนบน Android
+    bg ? null : t.shadow,
     { backgroundColor: t.card, borderColor: t.dark ? t.border : 'transparent' },
     accent ? { paddingLeft: 20 } : null,
     style,

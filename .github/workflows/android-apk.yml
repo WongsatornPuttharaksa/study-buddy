@@ -30,6 +30,15 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Stamp build number into version
+        run: |
+          node -e "
+            const fs=require('fs');const c=JSON.parse(fs.readFileSync('app.json','utf8'));
+            c.expo.version='1.0.${{ github.run_number }}';
+            c.expo.android.versionCode=${{ github.run_number }};
+            fs.writeFileSync('app.json',JSON.stringify(c,null,2));
+          "
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
         env:

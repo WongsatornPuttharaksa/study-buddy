@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Alert, View } from 'react-native';
 
@@ -100,7 +101,7 @@ export default function MoreScreen() {
       </Card>
 
       <T sub size={12} style={{ textAlign: 'center', marginTop: 8 }}>
-        StudyBuddy เพื่อนเรียน v1.0 • ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณ
+        StudyBuddy เพื่อนเรียน v{Constants.expoConfig?.version ?? '1.0.0'} • ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณ
       </T>
     </Screen>
   );
