@@ -22,6 +22,18 @@ export function tint(hex: string, alpha = 0.15): string {
   return hex.length === 7 ? hex + a : hex;
 }
 
+/**
+ * แปลงสีโปร่งแสง (#RRGGBBAA) ให้เป็นสีทึบโดยผสมกับสีพื้นหลัง
+ * จำเป็นบน Android: ถ้าพื้นการ์ดโปร่งแสง เงา (elevation) จะทะลุขึ้นมาเป็นกรอบสีเข้ม
+ */
+export function opaque(color: string, over: string): string {
+  if (!/^#[0-9a-fA-F]{8}$/.test(color) || !/^#[0-9a-fA-F]{6}/.test(over)) return color;
+  const a = parseInt(color.slice(7, 9), 16) / 255;
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const mix = [1, 3, 5].map((i) => Math.round(ch(color, i) * a + ch(over, i) * (1 - a)));
+  return '#' + mix.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
 const base = {
   light: {
     bg: '#F3F4F8',

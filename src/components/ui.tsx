@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '@/src/store';
-import { tint, useTheme } from '@/src/theme';
+import { opaque, tint, useTheme } from '@/src/theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -85,12 +85,18 @@ export function Card({
   accent?: string;
 }) {
   const t = useTheme();
+  const flat = StyleSheet.flatten(style) ?? {};
+  const bg = typeof flat.backgroundColor === 'string' ? flat.backgroundColor : undefined;
+  const bd = typeof flat.borderColor === 'string' ? flat.borderColor : undefined;
   const base: StyleProp<ViewStyle> = [
     styles.card,
     t.shadow,
     { backgroundColor: t.card, borderColor: t.dark ? t.border : 'transparent' },
     accent ? { paddingLeft: 20 } : null,
     style,
+    // สีพื้น/ขอบโปร่งแสง -> ทึบ เพื่อไม่ให้เงาทะลุ
+    bg ? { backgroundColor: opaque(bg, t.bg) } : null,
+    bd ? { borderColor: opaque(bd, t.bg) } : null,
   ];
   const bar = accent ? <View pointerEvents="none" style={[styles.accentBar, { backgroundColor: accent }]} /> : null;
   if (!onPress && !onLongPress)
