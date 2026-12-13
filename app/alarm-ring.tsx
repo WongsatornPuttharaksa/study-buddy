@@ -1,3 +1,5 @@
+import { is12h } from '@/src/utils/time';
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -184,7 +186,7 @@ export default function AlarmRing() {
     const classes = classesOn(state, today);
     const due = state.tasks.filter((x) => !x.done && ymd(new Date(x.due)) === ymd(today));
     const parts: string[] = [];
-    if (classes.length) parts.push(`📚 วันนี้มี ${classes.length} คาบ เริ่ม ${classes[0].session.start} ${classes[0].subject.name}`);
+    if (classes.length) parts.push(`📚 วันนี้มี ${classes.length} คาบ เริ่ม ${hm(classes[0].session.start)} ${classes[0].subject.name}`);
     else parts.push('วันนี้ไม่มีเรียน');
     if (due.length) parts.push(`📌 ครบกำหนด ${due.length} งาน: ${due.map((x) => x.title).join(', ')}`);
     return parts.join('\n');
@@ -194,7 +196,7 @@ export default function AlarmRing() {
     <SafeAreaView style={[styles.root, { backgroundColor: t.primary }]}>
       <View style={{ alignItems: 'center', gap: 6, marginTop: 40 }}>
         <T size={18} color={tint(fg, 0.8)}>⏰ {label}</T>
-        <T size={84} weight="800" color={fg} style={{ letterSpacing: 2 }}>{formatTime(now)}</T>
+        <T size={is12h() ? 64 : 84} weight="800" color={fg} style={{ letterSpacing: 2 }}>{hm(now)}</T>
         <T size={16} color={tint(fg, 0.8)}>วัน{DAY_NAMES_TH[now.getDay()]} {formatThaiDate(now)}</T>
       </View>
 

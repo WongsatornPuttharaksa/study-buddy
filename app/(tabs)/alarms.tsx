@@ -1,3 +1,5 @@
+import { is12h } from '@/src/utils/time';
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useState } from 'react';
@@ -103,7 +105,7 @@ export default function AlarmsScreen() {
                   {a.mode === 'smart' ? (
                     <T size={22} weight="800">ก่อนคาบแรก {formatDuration(a.smartOffsetMin)}</T>
                   ) : (
-                    <T size={38} weight="800" style={{ letterSpacing: 1 }}>{a.time}</T>
+                    <T size={is12h() ? 32 : 38} weight="800" style={{ letterSpacing: 1 }}>{hm(a.time)}</T>
                   )}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
                     {a.label ? <T weight="600">{a.label}</T> : null}

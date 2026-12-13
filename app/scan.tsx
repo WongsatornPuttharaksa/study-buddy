@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -127,7 +128,7 @@ export default function ScanScreen() {
               </T>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                 {it.sessions.map((s, si) => (
-                  <Badge key={si} label={`${DAY_SHORT_TH[s.day]} ${s.start}–${s.end}`} color={it.subject.color} />
+                  <Badge key={si} label={`${DAY_SHORT_TH[s.day]} ${hm(s.start)}–${hm(s.end)}`} color={it.subject.color} />
                 ))}
               </View>
             </Card>

@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -47,7 +48,7 @@ export default function ClassCancel() {
       <Card accent={subject.color}>
         <T size={18} weight="800">{subjectLabel(subject)}</T>
         <T sub>
-          ทุกวัน{DAY_NAMES_TH[session.day]} {session.start}–{session.end}
+          ทุกวัน{DAY_NAMES_TH[session.day]} {hm(session.start)}–{hm(session.end)}
           {session.room || subject.room ? ` • ห้อง ${session.room || subject.room}` : ''}
         </T>
       </Card>

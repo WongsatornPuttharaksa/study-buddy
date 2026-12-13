@@ -2,7 +2,8 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Alert, View } from 'react-native';
 
-import { Card, Divider, ListRow, Screen, SectionTitle, T } from '@/src/components/ui';
+import { Card, Divider, ListRow, Screen, SectionTitle, T, ToggleRow } from '@/src/components/ui';
+import { checkForAppUpdate, currentUpdateLabel, otaEnabled } from '@/src/services/otaUpdate';
 import { BUILTIN_SOUNDS } from '@/src/data/sounds';
 import { exportBackup, importBackup } from '@/src/services/backup';
 import { useApp } from '@/src/store';
@@ -12,7 +13,7 @@ import { getAppTimeZone, offsetLabel, ZONES } from '@/src/utils/clock';
 /** แท็บ "ตั้งค่า": รวมการตั้งค่าและเครื่องมือทั้งหมดไว้ที่เดียว */
 export default function SettingsHub() {
   const t = useTheme();
-  const { settings, customSounds, clearAll } = useApp();
+  const { settings, customSounds, clearAll, updateSettings } = useApp();
 
   const themeLabel =
     (settings.themeMode === 'system' ? 'ตามเครื่อง' : settings.themeMode === 'light' ? 'สว่าง' : 'มืด') +
@@ -33,6 +34,14 @@ export default function SettingsHub() {
         <ListRow icon="musical-notes-outline" label="เสียงปลุก" value={soundLabel} color={t.warning} onPress={() => router.push('/sounds')} />
         <Divider />
         <ListRow icon="globe-outline" label="เขตเวลา" value={tzLabel} color="#0090FF" onPress={() => router.push('/timezone')} />
+        <Divider />
+        <ToggleRow
+          icon="time-outline"
+          label="แสดงเวลาแบบ AM / PM"
+          hint={settings.use12h ? 'เช่น 9:30 AM, 1:00 PM' : 'ตอนนี้แสดงแบบ 24 ชม. เช่น 09:30, 13:00'}
+          value={!!settings.use12h}
+          onChange={(v) => updateSettings({ use12h: v })}
+        />
         <Divider />
         <ListRow icon="notifications-outline" label="การแจ้งเตือน & ภาคเรียน" color={t.success} onPress={() => router.push('/settings')} />
       </Card>
@@ -96,6 +105,25 @@ export default function SettingsHub() {
           }
         />
       </Card>
+
+      {otaEnabled() && (
+        <>
+          <SectionTitle title="อัปเดตแอป" />
+          <Card style={{ gap: 0 }}>
+            <ListRow
+              icon="refresh-outline"
+              label="ตรวจหาอัปเดต"
+              value={`ใช้อยู่: ${currentUpdateLabel()}`}
+              color={t.primary}
+              onPress={async () => {
+                const r = await checkForAppUpdate({ manual: true });
+                if (r === 'latest') Alert.alert('เป็นเวอร์ชันล่าสุดแล้ว ✅');
+                if (r === 'error') Alert.alert('ตรวจไม่สำเร็จ', 'เช็กอินเทอร์เน็ตแล้วลองใหม่');
+              }}
+            />
+          </Card>
+        </>
+      )}
 
       <View style={{ alignItems: 'center', marginTop: 8 }}>
         <T sub size={12}>

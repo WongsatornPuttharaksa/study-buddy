@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -63,8 +64,8 @@ function ActivityCard({ a, at, now, logged }: { a: Activity; at?: Date; now: Dat
         <View style={{ flex: 1, gap: 2 }}>
           <T weight="700" numberOfLines={1}>{a.title}</T>
           <T sub size={13} numberOfLines={1}>
-            {a.start}
-            {a.end ? `–${a.end}` : ''}
+            {hm(a.start)}
+            {a.end ? `–${hm(a.end)}` : ''}
             {a.repeat === 'weekly' ? ` • ${daysLabel(a.days)}` : a.date ? ` • ${formatThaiDate(parseYMD(a.date))}` : ''}
             {a.location ? ` • 📍${a.location}` : ''}
           </T>

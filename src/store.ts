@@ -19,7 +19,7 @@ import type {
   Task,
   YMD,
 } from '@/src/types';
-import { uid, ymd } from '@/src/utils/time';
+import { setUse12h, uid, ymd } from '@/src/utils/time';
 
 export const SUBJECT_COLORS = [
   '#5B5BD6', '#E5484D', '#30A46C', '#F76B15', '#0090FF',
@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   onboarded: false,
   themeMode: 'system',
+  use12h: false,
   accent: 'indigo',
   customAccent: '#7C3AED',
   timeZone: 'device',
@@ -304,7 +305,10 @@ export function holidayMap(state: Pick<AppData, 'customHolidays' | 'disabledHoli
 }
 
 // ซิงก์เขตเวลาของแอปกับการตั้งค่า (ต้องทำก่อนคำนวณเวลาใด ๆ)
-const syncTimeZone = () => setAppTimeZone(useApp.getState().settings.timeZone);
+const syncTimeZone = () => {
+  setAppTimeZone(useApp.getState().settings.timeZone);
+  setUse12h(!!useApp.getState().settings.use12h);
+};
 syncTimeZone();
 useApp.subscribe(syncTimeZone);
 useApp.persist.onFinishHydration(syncTimeZone);

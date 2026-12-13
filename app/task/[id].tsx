@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
@@ -50,7 +51,7 @@ export default function TaskEditor() {
   const nextClass = task.subjectId ? nextClassOf(state, task.subjectId) : undefined;
   const quick: { label: string; at: Date }[] = [
     ...(nextClass
-      ? [{ label: `📚 คาบหน้า (${DAY_NAMES_TH[nextClass.start.getDay()]} ${nextClass.session.start})`, at: nextClass.start }]
+      ? [{ label: `📚 คาบหน้า (${DAY_NAMES_TH[nextClass.start.getDay()]} ${hm(nextClass.session.start)})`, at: nextClass.start }]
       : []),
     { label: 'คืนนี้', at: atTime(appNow(), '23:59') },
     { label: 'พรุ่งนี้', at: atTime(addDays(appNow(), 1), '23:59') },

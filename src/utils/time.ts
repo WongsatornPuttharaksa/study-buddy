@@ -75,6 +75,21 @@ export function formatTime(d: Date): HHMM {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+let use12h = false;
+export function setUse12h(v: boolean) {
+  use12h = v;
+}
+export const is12h = () => use12h;
+
+/** เวลาสำหรับแสดงผล (ตามตั้งค่า 24 ชม. หรือ AM/PM) รับได้ทั้ง Date และ "HH:MM" */
+export function hm(x: Date | string): string {
+  const t = typeof x === 'string' ? x : formatTime(x);
+  if (!use12h) return t;
+  const [h, m] = t.split(':').map(Number);
+  if (Number.isNaN(h)) return t;
+  return `${h % 12 || 12}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 export function formatDuration(min: number): string {
   if (min < 60) return `${min} นาที`;
   const h = Math.floor(min / 60);

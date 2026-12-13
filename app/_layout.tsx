@@ -15,6 +15,7 @@ import {
 } from '@/src/services/notifications';
 import { handleAlarmAction } from '@/src/services/alarmActions';
 import { findRinging, notifyKit } from '@/src/services/androidAlarm';
+import { checkForAppUpdate } from '@/src/services/otaUpdate';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
@@ -164,9 +165,11 @@ export default function RootLayout() {
       if (s === 'active') {
         openRingingIfAny();
         reschedule();
+        checkForAppUpdate();
       }
     });
     setTimeout(openRingingIfAny, 400);
+    setTimeout(() => checkForAppUpdate(), 3000);
 
     // Android ปลุกเต็มจอ: เหตุการณ์ตอนแอปเปิดอยู่
     const k = notifyKit();

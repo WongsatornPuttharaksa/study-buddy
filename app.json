@@ -98,9 +98,12 @@
       "policy": "sdkVersion"
     },
     "updates": {
-      "checkAutomatically": "NEVER",
+      "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0,
-      "url": "https://u.expo.dev/ebb68851-d36d-469f-b549-c8cc02b0be2e"
+      "url": "https://u.expo.dev/ebb68851-d36d-469f-b549-c8cc02b0be2e",
+      "requestHeaders": {
+        "expo-channel-name": "main"
+      }
     },
     "extra": {
       "router": {

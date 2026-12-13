@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { getAppTimeZone, ZONES } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -63,7 +64,7 @@ export default function TodayScreen() {
         </View>
         {getAppTimeZone() && (
           <Pressable onPress={() => router.push('/timezone')} style={[styles.dayChip, { backgroundColor: tint(t.onPrimary, 0.16), alignSelf: 'flex-start', marginTop: 6 }]}>
-            <T size={11} weight="700" color={t.onPrimary}>🌐 เวลา{ZONES.find((z) => z.id === getAppTimeZone())?.name ?? getAppTimeZone()} • {formatTime(now)}</T>
+            <T size={11} weight="700" color={t.onPrimary}>🌐 เวลา{ZONES.find((z) => z.id === getAppTimeZone())?.name ?? getAppTimeZone()} • {hm(now)}</T>
           </Pressable>
         )}
         <T size={30} weight="800" color={t.onPrimary} style={{ marginTop: 6 }}>
@@ -109,7 +110,7 @@ export default function TodayScreen() {
           </View>
           <T size={20} weight="800">{current.subject.name}</T>
           <T sub>
-            {current.session.start}–{current.session.end}
+            {hm(current.session.start)}–{hm(current.session.end)}
             {current.room ? ` • ห้อง ${current.room}` : ''}
             {current.subject.teacher ? ` • ${current.subject.teacher}` : ''}
           </T>
@@ -132,7 +133,7 @@ export default function TodayScreen() {
           <T size={18} weight="800">{next.subject.name}</T>
           <T sub>
             {daysBetween(now, next.start) > 0 ? `วัน${DAY_NAMES_TH[next.start.getDay()]} ` : ''}
-            {next.session.start}–{next.session.end}
+            {hm(next.session.start)}–{hm(next.session.end)}
             {next.room ? ` • ห้อง ${next.room}` : ''}
           </T>
           <Button
@@ -176,8 +177,8 @@ export default function TodayScreen() {
                   style={[styles.timelineRow, { opacity: past || c.cancelled ? 0.45 : 1 }]}
                 >
                   <View style={{ width: 52 }}>
-                    <T weight="700" size={14}>{c.session.start}</T>
-                    <T sub size={12}>{c.session.end}</T>
+                    <T weight="700" size={14}>{hm(c.session.start)}</T>
+                    <T sub size={12}>{hm(c.session.end)}</T>
                   </View>
                   <View style={styles.timelineDotCol}>
                     <View style={[styles.timelineDot, { backgroundColor: c.subject.color, transform: [{ scale: live ? 1.4 : 1 }] }]} />
@@ -211,7 +212,7 @@ export default function TodayScreen() {
             <Card key={a.id} accent={a.color} onPress={() => router.push({ pathname: '/activity/[id]', params: { id: a.id } })} style={{ opacity: start < now ? 0.55 : 1 }}>
               <View style={styles.rowBetween}>
                 <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{a.emoji} {a.title}</T>
-                <T weight="700" color={a.color}>{a.start}{a.end ? `–${a.end}` : ''}</T>
+                <T weight="700" color={a.color}>{hm(a.start)}{a.end ? `–${hm(a.end)}` : ''}</T>
               </View>
               <T sub size={13}>
                 {[a.location && `📍 ${a.location}`, a.alarmStyle && a.remindBefore >= 0 ? '⏰ ปลุก' : null, start > now ? relativeFromNow(start, now) : 'ผ่านไปแล้ว']
@@ -248,7 +249,7 @@ export default function TodayScreen() {
               </View>
               <T sub size={13}>
                 {subj ? `${subj.name} • ` : ''}
-                {formatThaiDate(due, { weekday: true })} {formatTime(due)}
+                {formatThaiDate(due, { weekday: true })} {hm(due)}
               </T>
             </Card>
           );
@@ -295,7 +296,7 @@ export default function TodayScreen() {
           <T size={12} sub>ปลุกครั้งถัดไป</T>
           {nextAlarm ? (
             <>
-              <T weight="800" size={20}>{formatTime(nextAlarm.at)}</T>
+              <T weight="800" size={20}>{hm(nextAlarm.at)}</T>
               <T size={12} sub numberOfLines={1}>
                 {ymd(nextAlarm.at) === ymd(now) ? 'วันนี้' : ymd(nextAlarm.at) === ymd(addDays(now, 1)) ? 'พรุ่งนี้' : `วัน${DAY_NAMES_TH[nextAlarm.at.getDay()]}`}
                 {nextAlarm.a.label ? ` • ${nextAlarm.a.label}` : ''}

@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -69,7 +70,7 @@ export default function ShareTimetable() {
                   const room = s.room || subj.room;
                   return (
                     <Text key={s.id} style={styles.line} numberOfLines={1}>
-                      <Text style={{ fontWeight: '700' }}>{s.start}–{s.end}</Text> {subjectLabel(subj)}
+                      <Text style={{ fontWeight: '700' }}>{hm(s.start)}–{hm(s.end)}</Text> {subjectLabel(subj)}
                       {room ? <Text style={{ color: '#6E7080' }}> • {room}</Text> : null}
                     </Text>
                   );

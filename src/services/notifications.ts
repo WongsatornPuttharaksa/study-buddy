@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow, getAppTimeZone, toReal } from '@/src/utils/clock';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -239,7 +240,7 @@ function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: D
       const at = new Date(it.start.getTime() - a.remindBefore * 60000);
       if (at <= now) continue;
       const body = [
-        a.remindBefore ? `อีก ${a.remindBefore} นาที • ${a.start}` : `เริ่ม ${a.start}`,
+        a.remindBefore ? `อีก ${a.remindBefore} นาที • ${hm(a.start)}` : `เริ่ม ${hm(a.start)}`,
         a.location && `📍 ${a.location}`,
       ].filter(Boolean).join(' ');
       out.push(...ringRequests(`act:${a.id}`, at, `${a.emoji} ${a.title}`, body, i, dismissed));
@@ -248,7 +249,7 @@ function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: D
       for (const c of activeClassesOn(data, day)) {
         const at = new Date(c.start.getTime() - s.classReminderMin * 60000);
         if (at <= now) continue;
-        const body = `อีก ${s.classReminderMin} นาที • ${c.session.start}–${c.session.end}${c.room ? ` • ห้อง ${c.room}` : ''}`;
+        const body = `อีก ${s.classReminderMin} นาที • ${hm(c.session.start)}–${hm(c.session.end)}${c.room ? ` • ห้อง ${c.room}` : ''}`;
         out.push(
           ...ringRequests(`class:${c.session.id}`, at, subjectLabel(c.subject), body, i, dismissed, {
             sessionId: c.session.id,
@@ -330,7 +331,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
     for (const c of activeClassesOn(data, day)) {
       const where = c.room ? ` • ห้อง ${c.room}` : '';
       const title = subjectLabel(c.subject);
-      const body = `${c.session.start}–${c.session.end}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
+      const body = `${hm(c.session.start)}–${hm(c.session.end)}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
       const before = new Date(c.start.getTime() - s.classReminderMin * 60000);
       if (s.classReminderMin > 0 && before > now && !s.classAlarmStyle) {
         out.push(
@@ -367,7 +368,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       out.push(
         dateReq(`act:${a.id}:${ymd(day)}`, at, {
           title: `${a.emoji} ${a.remindBefore ? `อีก ${a.remindBefore} นาที: ` : ''}${a.title}`,
-          body: [`${a.start}${a.end ? `–${a.end}` : ''}`, a.location && `📍 ${a.location}`].filter(Boolean).join(' • '),
+          body: [`${hm(a.start)}${a.end ? `–${hm(a.end)}` : ''}`, a.location && `📍 ${a.location}`].filter(Boolean).join(' • '),
           data: { type: 'activity', activityId: a.id },
         }, CHANNEL.task),
       );
@@ -389,7 +390,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       out.push(
         dateReq(`task:${t.id}:${min}`, at, {
           title: `${icon} ${kindTh}${when === 'ตอนนี้' ? 'ตอนนี้!' : when}: ${t.title}`,
-          body: `${subj ? subj.name + ' • ' : ''}${formatThaiDate(due, { weekday: true })} ${formatTime(due)}`,
+          body: `${subj ? subj.name + ' • ' : ''}${formatThaiDate(due, { weekday: true })} ${hm(due)}`,
           categoryIdentifier: 'task',
           data: { type: 'task', taskId: t.id },
         }, CHANNEL.task),
@@ -448,7 +449,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       const parts: string[] = [];
       if (classes.length) {
         parts.push(
-          `${classes.length} คาบ เริ่ม ${classes[0].session.start}: ` +
+          `${classes.length} คาบ เริ่ม ${hm(classes[0].session.start)}: ` +
             classes.map((c) => subjectLabel(c.subject)).join(', '),
         );
       }

@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useNavigation } from 'expo-router';
@@ -109,7 +110,7 @@ function TaskList() {
             </T>
             <T sub size={12}>
               {s ? `${s.name} • ` : ''}
-              {formatThaiDate(due, { weekday: true })} {formatTime(due)}
+              {formatThaiDate(due, { weekday: true })} {hm(due)}
             </T>
           </View>
           <View style={{ alignItems: 'flex-end', gap: 4 }}>

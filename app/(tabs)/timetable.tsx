@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -167,7 +168,7 @@ function SessionCard({ session, conflict }: { session: ClassSession; conflict: b
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
         <T weight="700" style={{ flex: 1 }} numberOfLines={1}>{subjectLabel(subj)}</T>
-        <T weight="700" color={subj.color}>{session.start}–{session.end}</T>
+        <T weight="700" color={subj.color}>{hm(session.start)}–{hm(session.end)}</T>
       </View>
       <T sub size={13} numberOfLines={1}>
         {[subj.code, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • ') || 'แตะเพื่อเพิ่มรายละเอียด'}
@@ -228,7 +229,7 @@ function WeekGrid({ days, sessions, conflicts }: { days: Weekday[]; sessions: Cl
                         {subjectLabel(subj)}
                       </Text>
                       <Text numberOfLines={1} style={{ fontSize: 10, color: t.sub }}>
-                        {s.start}-{s.end}
+                        {hm(s.start)}-{hm(s.end)}
                       </Text>
                       {(s.room || subj.room) && height > 50 ? (
                         <Text numberOfLines={1} style={{ fontSize: 10, color: t.sub }}>{s.room || subj.room}</Text>

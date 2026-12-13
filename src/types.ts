@@ -163,6 +163,8 @@ export interface Settings {
   haptics: boolean;
   onboarded: boolean;
   themeMode: 'system' | 'light' | 'dark';
+  /** แสดงเวลาแบบ AM/PM */
+  use12h: boolean;
   accent: 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange' | 'custom';
   /** สีหลักที่เลือกเองจากจานสี (#RRGGBB) */
   customAccent: string;

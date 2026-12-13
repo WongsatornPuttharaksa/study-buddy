@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -106,7 +107,7 @@ export default function AlarmEditor() {
 
       <Card style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>
         <T weight="700" color={t.primary}>
-          {next ? `จะปลุกครั้งถัดไป: วัน${DAY_NAMES_TH[next.getDay()]} ${formatThaiDate(next)} เวลา ${formatTime(next)}` : 'ไม่มีรอบปลุกใน 2 สัปดาห์ข้างหน้า'}
+          {next ? `จะปลุกครั้งถัดไป: วัน${DAY_NAMES_TH[next.getDay()]} ${formatThaiDate(next)} เวลา ${hm(next)}` : 'ไม่มีรอบปลุกใน 2 สัปดาห์ข้างหน้า'}
         </T>
         {alarm.mode === 'smart' && state.sessions.length === 0 && <T size={12} sub>ยังไม่มีตารางเรียน เพิ่มตารางก่อนนะ</T>}
       </Card>

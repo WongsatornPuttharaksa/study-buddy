@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
@@ -174,7 +175,7 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
       id,
       kind: 'activity',
       label: `${a.emoji} ${a.title}`,
-      detail: [`${a.start}${a.end ? `–${a.end}` : ''}`, a.location && `📍 ${a.location}`, a.note].filter(Boolean).join('\n'),
+      detail: [`${hm(a.start)}${a.end ? `–${hm(a.end)}` : ''}`, a.location && `📍 ${a.location}`, a.note].filter(Boolean).join('\n'),
     };
   }
   if (id.startsWith('class:')) {
@@ -187,7 +188,7 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
       id,
       kind: 'class',
       label: `📚 ${subj.name}`,
-      detail: [`${s.start}–${s.end}`, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • '),
+      detail: [`${hm(s.start)}–${hm(s.end)}`, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • '),
     };
   }
   const alarm = data.alarms.find((x) => x.id === id);

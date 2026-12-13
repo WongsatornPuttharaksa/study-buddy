@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -109,7 +110,7 @@ export default function NoteEditor() {
         <ToggleRow
           icon="alarm-outline"
           label="เตือนความจำ"
-          hint={remind ? `จะเตือน ${formatThaiDate(remind, { weekday: true }) + ' ' + formatTime(remind)}` : 'ตั้งเวลาให้แอปเด้งเตือนโน้ตนี้'}
+          hint={remind ? `จะเตือน ${formatThaiDate(remind, { weekday: true }) + ' ' + hm(remind)}` : 'ตั้งเวลาให้แอปเด้งเตือนโน้ตนี้'}
           value={!!remind}
           onChange={(v) => set({ remindAt: v ? atTime(addDays(appNow(), 1), '08:00').toISOString() : undefined })}
         />

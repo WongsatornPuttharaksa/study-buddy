@@ -1,3 +1,4 @@
+import { hm, is12h } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
@@ -70,13 +71,13 @@ function AndroidTimeField({ label, value, onChange }: { label?: string; value: H
   return (
     <FieldButton
       label={label}
-      value={value}
+      value={hm(value)}
       icon="time-outline"
       onPress={() =>
         DateTimePickerAndroid.open({
           value: toDate(value),
           mode: 'time',
-          is24Hour: true,
+          is24Hour: !is12h(),
           onValueChange: (_e, d) => {
             haptic();
             onChange(toHHMM(d));
@@ -96,7 +97,7 @@ function IOSTimeField({ label, value, onChange }: { label?: string; value: HHMM;
     <>
       <FieldButton
         label={label}
-        value={value}
+        value={hm(value)}
         icon="time-outline"
         onPress={() => {
           setTemp(toDate(value));
@@ -109,8 +110,8 @@ function IOSTimeField({ label, value, onChange }: { label?: string; value: HHMM;
           value={temp}
           mode="time"
           display="spinner"
-          locale="th-TH"
-          is24Hour
+          locale={is12h() ? 'en-US' : 'th-TH'}
+          is24Hour={!is12h()}
           themeVariant={t.dark ? 'dark' : 'light'}
           textColor={t.text}
           onValueChange={(_e, d) => setTemp(d)}
@@ -150,7 +151,7 @@ function ListTimeField({ label, value, onChange }: { label?: string; value: HHMM
 
   return (
     <>
-      <FieldButton label={label} value={value} icon="time-outline" onPress={() => setOpen(true)} />
+      <FieldButton label={label} value={hm(value)} icon="time-outline" onPress={() => setOpen(true)} />
       <Sheet visible={open} onClose={() => setOpen(false)}>
         <T size={18} weight="700" style={{ textAlign: 'center' }}>
           {pad(h)}:{pad(m)} น.

@@ -1,3 +1,4 @@
+import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
@@ -154,7 +155,7 @@ export default function ActivityEditor() {
 
       <Card style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>
         <T weight="700" color={t.primary}>
-          {nextAt ? `ครั้งถัดไป: วัน${DAY_NAMES_TH[nextAt.getDay()]} ${formatThaiDate(nextAt)} เวลา ${a.start}` : 'ไม่มีรอบถัดไป'}
+          {nextAt ? `ครั้งถัดไป: วัน${DAY_NAMES_TH[nextAt.getDay()]} ${formatThaiDate(nextAt)} เวลา ${hm(a.start)}` : 'ไม่มีรอบถัดไป'}
         </T>
       </Card>
 
