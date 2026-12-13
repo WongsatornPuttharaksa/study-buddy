@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { Alert, Platform, Switch, View } from 'react-native';
@@ -144,7 +145,7 @@ export default function AlarmsScreen() {
         />
         <Button variant="soft" icon="sunny-outline" title="06:00 จันทร์–ศุกร์ (ข้ามวันหยุด)" onPress={() => quickAdd({ time: '06:00', label: 'ตื่นนอน' })} />
         <Button variant="soft" icon="moon-outline" title="งีบ 20 นาที" onPress={() => {
-          const d = new Date(Date.now() + 20 * 60000);
+          const d = new Date(appNow().getTime() + 20 * 60000);
           quickAdd({ time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, days: [], skipHolidays: false, label: 'ตื่นจากงีบ 😴' });
         }} />
       </View>

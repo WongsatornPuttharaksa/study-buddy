@@ -30,7 +30,7 @@ export default function TabLayout() {
       <Tabs.Screen name="timetable" options={{ title: 'ตาราง', tabBarIcon: icon('grid-outline', 'grid') }} />
       <Tabs.Screen name="notes" options={{ title: 'งาน & โน้ต', tabBarIcon: icon('document-text-outline', 'document-text') }} />
       <Tabs.Screen name="alarms" options={{ title: 'ปลุก', tabBarIcon: icon('alarm-outline', 'alarm') }} />
-      <Tabs.Screen name="more" options={{ title: 'เพิ่มเติม', tabBarIcon: icon('apps-outline', 'apps') }} />
+      <Tabs.Screen name="more" options={{ title: 'ตั้งค่า', tabBarIcon: icon('settings-outline', 'settings') }} />
     </Tabs>
   );
 }

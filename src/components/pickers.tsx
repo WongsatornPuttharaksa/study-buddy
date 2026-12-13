@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -52,7 +53,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const toDate = (v: HHMM) => {
-  const d = new Date();
+  const d = appNow();
   d.setHours(Number(v.split(':')[0]), Number(v.split(':')[1]), 0, 0);
   return d;
 };
@@ -254,10 +255,10 @@ export function MonthCalendar({
 }) {
   const t = useTheme();
   const [cursor, setCursor] = useState(() => {
-    const base = initialMonth ?? (selected ? parseYMD(selected) : new Date());
+    const base = initialMonth ?? (selected ? parseYMD(selected) : appNow());
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
-  const today = ymd(new Date());
+  const today = ymd(appNow());
 
   const cells = useMemo(() => {
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);

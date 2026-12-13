@@ -108,31 +108,68 @@ def main():
     print("favicon.png")
     write_png(os.path.join(IMG, "favicon.png"), 48, 48, make_image(48, bg=True, scale=0.95))
 
-    print("alarm.wav")
     rate = 22050
-    frames = bytearray()
-    # จังหวะ "ติ๊ด ติ๊ด ติ๊ด ติ๊ด — " สองโทน ยาว ~27 วินาที (iOS เล่นเสียงแจ้งเตือนได้ไม่เกิน 30 วินาที)
-    pattern = []
-    for _ in range(25):
-        for f in (988, 1319, 988, 1319):
-            pattern.append((f, 0.11))
-            pattern.append((0, 0.05))
-        pattern.append((0, 0.36))
-    for freq, dur in pattern:
+    DUR = 25.0
+
+    def save(name, samples):
+        frames = bytearray()
+        for v in samples:
+            frames += struct.pack("<h", int(max(-1.0, min(1.0, v)) * 26000))
+        with wave.open(os.path.join(SND, name + ".wav"), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(bytes(frames))
+        print(name + ".wav")
+
+    def tone(freq, dur, harm=0.15, attack=0.005, decay=None):
         n = int(rate * dur)
+        out = []
         for k in range(n):
-            if freq:
-                env = min(1.0, k / 200, (n - k) / 200)
-                s = math.sin(2 * math.pi * freq * k / rate) * 0.7 + math.sin(4 * math.pi * freq * k / rate) * 0.15
-                val = int(max(-1, min(1, s * env)) * 26000)
-            else:
-                val = 0
-            frames += struct.pack("<h", val)
-    with wave.open(os.path.join(SND, "alarm.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(rate)
-        w.writeframes(bytes(frames))
+            t = k / rate
+            env = min(1.0, t / attack, (dur - t) / 0.01) if decay is None else min(1.0, t / attack) * math.exp(-t / decay)
+            out.append((math.sin(2 * math.pi * freq * t) * 0.7 + math.sin(4 * math.pi * freq * t) * harm) * env)
+        return out
+
+    def silence(dur):
+        return [0.0] * int(rate * dur)
+
+    def loop(pattern):
+        out = []
+        while len(out) < rate * DUR:
+            out += pattern
+        return out[: int(rate * DUR)]
+
+    # 1) คลาสสิก: ติ๊ด ๆ ๆ ๆ สองโทน
+    p = []
+    for f in (988, 1319, 988, 1319):
+        p += tone(f, 0.11) + silence(0.05)
+    save("alarm", loop(p + silence(0.36)))
+
+    # 2) ระฆังนุ่ม: arpeggio แบบมาริมบา
+    p = []
+    for f in (523, 659, 784, 1047):
+        p += tone(f, 0.45, harm=0.3, decay=0.18)
+    save("chime", loop(p + silence(0.6)))
+
+    # 3) ดิจิทัล: ปี๊บถี่ ๆ แบบนาฬิกาดิจิทัล
+    p = []
+    for _ in range(4):
+        p += tone(2048, 0.07, harm=0.0) + silence(0.06)
+    save("digital", loop(p + silence(0.5)))
+
+    # 4) กระดิ่ง: เสียงระฆังที่ค่อย ๆ จางยาว
+    p = tone(880, 1.4, harm=0.45, decay=0.5)
+    save("bell", loop(p + silence(0.3)))
+
+    # 5) ค่อย ๆ ดังขึ้น: เสียงเดียวกันแต่ดังขึ้นทีละนิด
+    base = []
+    for f in (740, 988):
+        base += tone(f, 0.18) + silence(0.07)
+    base += silence(0.45)
+    out = loop(base)
+    out = [v * (0.15 + 0.85 * min(1.0, i / (rate * 18))) for i, v in enumerate(out)]
+    save("rising", out)
     print("done")
 
 

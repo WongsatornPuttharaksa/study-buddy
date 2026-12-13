@@ -3,7 +3,7 @@ import { useColorScheme, type ViewStyle } from 'react-native';
 import { useApp } from '@/src/store';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
-export type AccentKey = 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange';
+export type AccentKey = 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange' | 'custom';
 
 export const ACCENTS: { key: AccentKey; name: string; light: string; dark: string }[] = [
   { key: 'indigo', name: 'ม่วงคราม', light: '#5B5BD6', dark: '#8B8DFF' },
@@ -70,15 +70,33 @@ export type Theme = (typeof base)['light'] & {
   shadow: ViewStyle;
 };
 
-export function buildTheme(dark: boolean, accent: AccentKey): Theme {
+/** ความสว่างของสี (0 = ดำ, 1 = ขาว) */
+export function luminance(hex: string): number {
+  if (!/^#[0-9a-fA-F]{6}/.test(hex)) return 0.5;
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** ผสมสีกับขาว/ดำ เพื่อให้อ่านง่ายในโหมดมืด */
+function lighten(hex: string, amt: number): string {
+  return opaque(hex + Math.round((1 - amt) * 255).toString(16).padStart(2, '0'), '#FFFFFF');
+}
+
+export function buildTheme(dark: boolean, accent: AccentKey, customAccent = '#7C3AED'): Theme {
+  const valid = /^#[0-9a-fA-F]{6}$/.test(customAccent) ? customAccent : '#7C3AED';
   const a = ACCENTS.find((x) => x.key === accent) ?? ACCENTS[0];
-  const primary = dark ? a.dark : a.light;
-  const mono = a.key === 'mono';
+  const primary =
+    accent === 'custom' ? (dark && luminance(valid) < 0.18 ? lighten(valid, 0.3) : valid) : dark ? a.dark : a.light;
+  const mono = accent === 'mono';
   return {
     ...(dark ? base.dark : base.light),
     primary,
     primarySoft: tint(primary, dark ? 0.2 : 0.1),
-    onPrimary: mono && dark ? '#0B0B10' : '#FFFFFF',
+    // ตัวหนังสือบนสีหลัก: สีหลักสว่างใช้ตัวดำ สีเข้มใช้ตัวขาว
+    onPrimary: luminance(primary) > 0.45 ? '#0B0B10' : '#FFFFFF',
     dark,
     mono,
     shadow: dark
@@ -97,5 +115,6 @@ export function useTheme(): Theme {
   // useColorScheme สะท้อนค่าที่ตั้งผ่าน Appearance.setColorScheme ใน _layout แล้ว
   const scheme = useColorScheme();
   const accent = useApp((s) => s.settings.accent);
-  return buildTheme(scheme === 'dark', accent);
+  const custom = useApp((s) => s.settings.customAccent);
+  return buildTheme(scheme === 'dark', accent, custom);
 }

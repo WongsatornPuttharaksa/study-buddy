@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -12,6 +13,7 @@ const KEYS: (keyof AppData)[] = [
   'notes',
   'tasks',
   'alarms',
+  'customSounds',
   'classExceptions',
   'activities',
   'activityLogs',
@@ -23,9 +25,9 @@ const KEYS: (keyof AppData)[] = [
 
 export async function exportBackup() {
   const state = useApp.getState();
-  const data: Record<string, unknown> = { app: 'study-buddy', version: 1, exportedAt: new Date().toISOString() };
+  const data: Record<string, unknown> = { app: 'study-buddy', version: 1, exportedAt: appNow().toISOString() };
   for (const k of KEYS) data[k] = state[k];
-  const file = new File(Paths.cache, `studybuddy-backup-${ymd(new Date())}.json`);
+  const file = new File(Paths.cache, `studybuddy-backup-${ymd(appNow())}.json`);
   if (file.exists) file.delete();
   file.create();
   await file.write(JSON.stringify(data, null, 2));

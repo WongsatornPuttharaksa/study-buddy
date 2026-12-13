@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import type { HHMM, Weekday, YMD } from '@/src/types';
 
 export const DAY_NAMES_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -82,7 +83,7 @@ export function formatDuration(min: number): string {
 }
 
 /** ข้อความนับถอยหลัง เช่น "อีก 2 วัน", "อีก 3 ชม." */
-export function relativeFromNow(target: Date, now = new Date()): string {
+export function relativeFromNow(target: Date, now = appNow()): string {
   const diffMin = Math.round((target.getTime() - now.getTime()) / 60000);
   if (diffMin < 0) {
     const past = -diffMin;
@@ -97,7 +98,7 @@ export function relativeFromNow(target: Date, now = new Date()): string {
   return `อีก ${days} วัน`;
 }
 
-export function greeting(now = new Date()): string {
+export function greeting(now = appNow()): string {
   const h = now.getHours();
   if (h < 5) return 'ดึกแล้วนะ พักผ่อนบ้าง 🌙';
   if (h < 12) return 'อรุณสวัสดิ์ ☀️';

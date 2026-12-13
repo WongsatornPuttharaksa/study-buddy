@@ -1,3 +1,4 @@
+import { getAppTimeZone, ZONES } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -60,6 +61,11 @@ export default function TodayScreen() {
             <T size={12} weight="700" color={t.onPrimary}>{formatThaiDate(now)}</T>
           </View>
         </View>
+        {getAppTimeZone() && (
+          <Pressable onPress={() => router.push('/timezone')} style={[styles.dayChip, { backgroundColor: tint(t.onPrimary, 0.16), alignSelf: 'flex-start', marginTop: 6 }]}>
+            <T size={11} weight="700" color={t.onPrimary}>🌐 เวลา{ZONES.find((z) => z.id === getAppTimeZone())?.name ?? getAppTimeZone()} • {formatTime(now)}</T>
+          </Pressable>
+        )}
         <T size={30} weight="800" color={t.onPrimary} style={{ marginTop: 6 }}>
           วัน{DAY_NAMES_TH[now.getDay()]}
         </T>

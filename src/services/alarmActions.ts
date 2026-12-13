@@ -35,6 +35,7 @@ export async function handleAlarmAction(action: string, data: Record<string, unk
       title: `⏰ ${String(data.title ?? alarm?.label ?? 'ตื่นได้แล้ว!')} (เลื่อนปลุก)`,
       body: `เลื่อนปลุก ${min} นาที`,
       data: { ...(data as Record<string, string>), type: 'alarm' },
+      sound: typeof data.sound === 'string' ? data.sound : undefined,
       at,
     });
   }

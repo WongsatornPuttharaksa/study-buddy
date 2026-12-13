@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
 import type { Activity, Alarm, ClassSession, Holiday, Subject, Weekday } from '@/src/types';
@@ -50,7 +51,7 @@ export function activeClassesOn(data: AppData, date: Date): ClassItem[] {
 }
 
 /** วันที่จะมีคาบนี้ครั้งถัด ๆ ไป (ข้ามวันหยุดตามที่ตั้งไว้) */
-export function upcomingDatesOf(data: AppData, session: ClassSession, count = 6, from = new Date()): Date[] {
+export function upcomingDatesOf(data: AppData, session: ClassSession, count = 6, from = appNow()): Date[] {
   const out: Date[] = [];
   const hmap = holidayMap(data);
   for (let i = 0; i < 70 && out.length < count; i++) {
@@ -68,7 +69,7 @@ export function holidaysOn(data: AppData, date: Date): Holiday[] {
 }
 
 /** คาบที่กำลังเรียนอยู่ และคาบถัดไป (ค้นหาล่วงหน้าสูงสุด 14 วัน ข้ามวันหยุด) */
-export function nowAndNext(data: AppData, now = new Date()): { current?: ClassItem; next?: ClassItem } {
+export function nowAndNext(data: AppData, now = appNow()): { current?: ClassItem; next?: ClassItem } {
   const hmap = holidayMap(data);
   let current: ClassItem | undefined;
   for (let i = 0; i < 14; i++) {
@@ -99,7 +100,7 @@ export function alarmTimeOn(data: AppData, alarm: Alarm, day: Date): Date | null
 }
 
 /** เวลาปลุกครั้งถัดไปของนาฬิกาปลุก */
-export function nextAlarmTime(data: AppData, alarm: Alarm, now = new Date()): Date | null {
+export function nextAlarmTime(data: AppData, alarm: Alarm, now = appNow()): Date | null {
   for (let i = 0; i < 15; i++) {
     const t = alarmTimeOn(data, alarm, addDays(startOfDay(now), i));
     if (t && t > now) return t;
@@ -194,7 +195,7 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
 }
 
 /** คาบถัดไปของวิชา (ข้ามวันหยุดถ้าตั้งไว้) ค้นหาล่วงหน้า 28 วัน */
-export function nextClassOf(data: AppData, subjectId: string, after = new Date()): ClassItem | undefined {
+export function nextClassOf(data: AppData, subjectId: string, after = appNow()): ClassItem | undefined {
   const hmap = holidayMap(data);
   for (let i = 0; i < 28; i++) {
     const day = addDays(startOfDay(after), i);

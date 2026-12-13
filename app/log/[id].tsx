@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
@@ -25,9 +26,9 @@ export default function LogEditor() {
         title: '',
         emoji: '✨',
         color: '#5B5BD6',
-        date: ymd(new Date()),
-        time: formatTime(new Date()),
-        createdAt: new Date().toISOString(),
+        date: ymd(appNow()),
+        time: formatTime(appNow()),
+        createdAt: appNow().toISOString(),
       },
   );
   const set = (patch: Partial<ActivityLog>) => setLog((x) => ({ ...x, ...patch }));

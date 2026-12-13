@@ -1,10 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, View } from 'react-native';
 
 import { DateField, TimeField } from '@/src/components/pickers';
-import { Button, Card, Chip, Divider, Field, haptic, Screen, SectionTitle, Segmented, T, ToggleRow } from '@/src/components/ui';
+import { Button, Card, Chip, Divider, Field, Screen, SectionTitle, T, ToggleRow } from '@/src/components/ui';
 import {
   ensurePermission,
   exactAlarmStatus,
@@ -13,13 +13,13 @@ import {
   sendTestNotification,
 } from '@/src/services/notifications';
 import { useApp } from '@/src/store';
-import { ACCENTS, buildTheme, useTheme } from '@/src/theme';
+import { useTheme } from '@/src/theme';
 
 const REMIND_OPTIONS = [0, 5, 10, 15, 30, 60];
 
 export default function SettingsScreen() {
   const t = useTheme();
-  const { settings, updateSettings, clearAll } = useApp();
+  const { settings, updateSettings } = useApp();
   const [perm, setPerm] = useState<boolean | null>(null);
   const [exact, setExact] = useState<string>('granted');
   const [scheduled, setScheduled] = useState<number | null>(null);
@@ -39,45 +39,6 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <SectionTitle title="🎨 ธีม" />
-      <Card style={{ gap: 12 }}>
-        <T size={13} sub weight="600">โหมดสี</T>
-        <Segmented
-          value={settings.themeMode}
-          onChange={(v) => updateSettings({ themeMode: v })}
-          options={[
-            { key: 'system', label: 'ตามเครื่อง', icon: 'phone-portrait-outline' },
-            { key: 'light', label: 'สว่าง', icon: 'sunny-outline' },
-            { key: 'dark', label: 'มืด', icon: 'moon-outline' },
-          ]}
-        />
-        <T size={13} sub weight="600">สีหลัก</T>
-        <View style={styles.accentGrid}>
-          {ACCENTS.map((a) => {
-            const on = settings.accent === a.key;
-            const preview = buildTheme(t.dark, a.key);
-            return (
-              <Pressable
-                key={a.key}
-                onPress={() => {
-                  haptic();
-                  updateSettings({ accent: a.key });
-                }}
-                style={[
-                  styles.accentItem,
-                  { backgroundColor: t.cardAlt, borderColor: on ? preview.primary : 'transparent' },
-                ]}
-              >
-                <View style={[styles.accentDot, { backgroundColor: preview.primary }]}>
-                  {a.key === 'mono' && <View style={[styles.monoHalf, { backgroundColor: t.dark ? '#16161D' : '#F4F4F8' }]} />}
-                </View>
-                <T size={12} weight={on ? '800' : '500'}>{a.name}</T>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
-
       <Card>
         <T weight="700">สถานะการแจ้งเตือน</T>
         <T sub size={13}>
@@ -194,17 +155,6 @@ export default function SettingsScreen() {
         <ToggleRow label="การสั่นตอบสนอง (Haptics)" value={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} />
       </Card>
 
-      <Button
-        variant="danger"
-        icon="trash-outline"
-        title="ลบข้อมูลทั้งหมด"
-        onPress={() =>
-          Alert.alert('ลบข้อมูลทั้งหมด?', 'วิชา โน้ต งาน และนาฬิกาปลุกจะหายทั้งหมด (สำรองข้อมูลก่อนได้ที่หน้า เพิ่มเติม)', [
-            { text: 'ยกเลิก', style: 'cancel' },
-            { text: 'ลบทั้งหมด', style: 'destructive', onPress: clearAll },
-          ])
-        }
-      />
       <T sub size={11} style={{ textAlign: 'center', color: t.sub }}>
         เคล็ดลับ: Android บางยี่ห้อ (Xiaomi, OPPO, vivo ฯลฯ) ควรปิด “ประหยัดแบตเตอรี่” ให้แอปนี้ เพื่อให้แจ้งเตือนตรงเวลา
       </T>
@@ -212,9 +162,3 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  accentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  accentItem: { width: '31%', flexGrow: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 16, borderWidth: 2 },
-  accentDot: { width: 30, height: 30, borderRadius: 15, overflow: 'hidden' },
-  monoHalf: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 15 },
-});

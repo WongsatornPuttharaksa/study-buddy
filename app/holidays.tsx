@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { useState } from 'react';
 import { Alert, StyleSheet, Switch, View } from 'react-native';
 
@@ -16,10 +17,10 @@ export default function HolidaysScreen() {
   const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
   const [selected, setSelected] = useState<YMD | undefined>();
   const [name, setName] = useState('');
-  const [from, setFrom] = useState<YMD>(ymd(new Date()));
-  const [to, setTo] = useState<YMD>(ymd(new Date()));
+  const [from, setFrom] = useState<YMD>(ymd(appNow()));
+  const [to, setTo] = useState<YMD>(ymd(appNow()));
 
-  const today = ymd(startOfDay(new Date()));
+  const today = ymd(startOfDay(appNow()));
   const active = getActiveHolidays(state);
   const marks = new Map<YMD, string>();
   for (const h of active) marks.set(h.date, h.kind === 'public' ? t.holiday : t.primary);
@@ -80,7 +81,7 @@ export default function HolidaysScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <T weight="700" numberOfLines={2}>{h.name}</T>
                 <T sub size={13}>
-                  วัน{DAY_NAMES_TH[d.getDay()]} • {h.date === today ? 'วันนี้' : relativeFromNow(d, startOfDay(new Date()))}
+                  วัน{DAY_NAMES_TH[d.getDay()]} • {h.date === today ? 'วันนี้' : relativeFromNow(d, startOfDay(appNow()))}
                 </T>
               </View>
               {h.kind === 'public' ? (

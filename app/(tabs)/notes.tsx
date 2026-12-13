@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
@@ -191,7 +192,7 @@ function NoteGrid() {
               )}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 'auto' }}>
                 {s && <Badge label={subjectLabel(s)} color={s.color} />}
-                {n.remindAt && new Date(n.remindAt) > new Date() && <Badge label="⏰ เตือน" color={t.primary} />}
+                {n.remindAt && new Date(n.remindAt) > appNow() && <Badge label="⏰ เตือน" color={t.primary} />}
               </View>
             </Pressable>
           );

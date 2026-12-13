@@ -58,7 +58,11 @@
           "color": "#5B5BD6",
           "defaultChannel": "class",
           "sounds": [
-            "./assets/sounds/alarm.wav"
+            "./assets/sounds/alarm.wav",
+            "./assets/sounds/chime.wav",
+            "./assets/sounds/digital.wav",
+            "./assets/sounds/bell.wav",
+            "./assets/sounds/rising.wav"
           ]
         }
       ],

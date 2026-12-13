@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,12 +12,12 @@ import { cancelAlarmRepeats, occurrenceKey, scheduleSnooze } from '@/src/service
 import { ANDROID_FULLSCREEN, silenceDisplayed } from '@/src/services/androidAlarm';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
+import { isBuiltin, SOUND_ASSETS } from '@/src/data/sounds';
 import { tint, useTheme } from '@/src/theme';
 import type { Alarm } from '@/src/types';
 import { alarmTimeOn, classesOn, findRingable, holidaysOn } from '@/src/utils/schedule';
 import { addDays, atTime, DAY_NAMES_TH, formatThaiDate, formatTime, startOfDay, ymd } from '@/src/utils/time';
 
-const ALARM_SOUND = require('../assets/sounds/alarm.wav');
 const MAX_RING_MS = 10 * 60 * 1000;
 
 function makeProblem() {
@@ -50,6 +51,7 @@ export default function AlarmRing() {
     label?: string;
     challenge?: string;
     stop?: string;
+    sound?: string;
   }>();
   const now = useNow(1000);
   const state = useApp();
@@ -62,7 +64,10 @@ export default function AlarmRing() {
   const [wrong, setWrong] = useState(false);
   const finished = useRef(false);
 
-  const player = useAudioPlayer(ALARM_SOUND);
+  const soundId = (preview ? params.sound : alarm?.sound) || state.settings.alarmSound;
+  const custom = soundId.startsWith('custom:') ? state.customSounds.find((x) => `custom:${x.id}` === soundId) : undefined;
+  const source = custom ? { uri: custom.uri } : SOUND_ASSETS[isBuiltin(soundId) ? soundId : 'alarm'];
+  const player = useAudioPlayer(source);
 
   // เริ่มเสียงปลุก: ค่อย ๆ ดังขึ้นใน 20 วินาที + สั่น
   useEffect(() => {
@@ -110,7 +115,7 @@ export default function AlarmRing() {
 
   const finishOccurrence = async () => {
     if (!alarm) return;
-    const occ = alarm.kind === 'alarm' ? currentOccurrence(alarm, new Date()) : null;
+    const occ = alarm.kind === 'alarm' ? currentOccurrence(alarm, appNow()) : null;
     const key = params.key || (occ ? occurrenceKey(alarm.id, occ) : '');
     if (key) {
       state.dismissAlarmOccurrence(key);
@@ -160,7 +165,7 @@ export default function AlarmRing() {
     silence();
     haptic('success');
     const sessionId = alarm.id.slice('class:'.length);
-    const date = params.date || ymd(new Date());
+    const date = params.date || ymd(appNow());
     await finishOccurrence();
     state.cancelClass(sessionId, date, 'ยกคลาส');
     close();

@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
@@ -26,8 +27,8 @@ export default function NoteEditor() {
         color: NOTE_COLORS[0],
         pinned: false,
         checklist: [],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: appNow().toISOString(),
+        updatedAt: appNow().toISOString(),
       },
   );
   const [newItem, setNewItem] = useState('');
@@ -58,7 +59,7 @@ export default function NoteEditor() {
       router.back();
       return;
     }
-    saveNote({ ...note, updatedAt: new Date().toISOString() });
+    saveNote({ ...note, updatedAt: appNow().toISOString() });
     haptic('success');
     router.back();
   };
@@ -110,7 +111,7 @@ export default function NoteEditor() {
           label="เตือนความจำ"
           hint={remind ? `จะเตือน ${formatThaiDate(remind, { weekday: true }) + ' ' + formatTime(remind)}` : 'ตั้งเวลาให้แอปเด้งเตือนโน้ตนี้'}
           value={!!remind}
-          onChange={(v) => set({ remindAt: v ? atTime(addDays(new Date(), 1), '08:00').toISOString() : undefined })}
+          onChange={(v) => set({ remindAt: v ? atTime(addDays(appNow(), 1), '08:00').toISOString() : undefined })}
         />
         {remind && (
           <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -1,3 +1,4 @@
+import { appNow, getAppTimeZone, toReal } from '@/src/utils/clock';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -5,6 +6,7 @@ import { Platform } from 'react-native';
 import { subjectLabel } from '@/src/utils/subject';
 import type { AppData } from '@/src/store';
 import { ANDROID_FULLSCREEN, cancelFsByPrefix, scheduleFsAlarm, setupFullScreenChannel, silenceDisplayed } from '@/src/services/androidAlarm';
+import { BUILTIN_SOUNDS, isBuiltin } from '@/src/data/sounds';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
 import { activeClassesOn, activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
@@ -29,7 +31,17 @@ export const CHANNEL = {
 } as const;
 
 /** ไฟล์เสียงที่ประกาศไว้ใน app.json (plugin expo-notifications) */
-const ALARM_SOUND = IS_EXPO_GO ? 'default' : 'alarm.wav';
+/** เสียงหลัก/เสียงสำรองปัจจุบัน (ตั้งค่าใน doReschedule) */
+const soundCtx = { main: 'alarm', fallback: 'alarm' };
+
+/** เสียงที่ใช้กับ "แจ้งเตือน" ได้จริง (เสียงที่นำเข้าเองใช้ได้เฉพาะในหน้าปลุก จึงใช้เสียงสำรองแทน) */
+export function notifSoundId(id?: string): string {
+  const s = id || soundCtx.main;
+  if (isBuiltin(s)) return s;
+  return isBuiltin(soundCtx.fallback) ? soundCtx.fallback : 'alarm';
+}
+const soundFile = (id?: string) => (IS_EXPO_GO ? 'default' : `${notifSoundId(id)}.wav`);
+export const alarmChannel = (id?: string) => (IS_EXPO_GO ? 'alarm-go' : `alarm-${notifSoundId(id)}-v2`);
 
 /** iOS ตั้งได้สูงสุด 64 รายการ เผื่อไว้สำหรับเลื่อนปลุก/จับเวลาโฟกัส */
 const IOS_LIMIT = 58;
@@ -65,10 +77,12 @@ export async function setupChannelsAndCategories() {
         vibrationPattern: [0, 250, 250, 250],
         lightColor: '#5B5BD6',
       });
-      await Notifications.setNotificationChannelAsync(CHANNEL.alarm, {
-        name: 'นาฬิกาปลุก',
+      // Android กำหนดเสียงตาม channel จึงสร้าง 1 channel ต่อ 1 เสียง
+      for (const snd of IS_EXPO_GO ? [null] : BUILTIN_SOUNDS) {
+      await Notifications.setNotificationChannelAsync(snd ? alarmChannel(snd.id) : alarmChannel(), {
+        name: snd ? `นาฬิกาปลุก: ${snd.name}` : 'นาฬิกาปลุก',
         importance: Notifications.AndroidImportance.MAX,
-        ...(IS_EXPO_GO ? {} : { sound: ALARM_SOUND }),
+        ...(snd ? { sound: `${snd.id}.wav` } : {}),
         vibrationPattern: [0, 800, 400, 800, 400, 800],
         bypassDnd: true,
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -77,6 +91,7 @@ export async function setupChannelsAndCategories() {
           contentType: Notifications.AndroidAudioContentType.SONIFICATION,
         },
       });
+      }
       await Notifications.setNotificationChannelAsync(CHANNEL.task, {
         name: 'การบ้าน / สอบ / โน้ต',
         importance: Notifications.AndroidImportance.HIGH,
@@ -148,7 +163,8 @@ function dateReq(
     content,
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: at,
+      // at เป็น "เวลาแอป" (ตามเขตเวลาที่เลือก) แปลงเป็นเวลาจริงของเครื่องก่อนตั้ง
+      date: toReal(at),
       channelId,
       delivery,
     },
@@ -160,11 +176,11 @@ export function alarmContent(alarm: Alarm, repeat = 0, key?: string): Notificati
   return {
     title,
     body: alarm.mode === 'smart' ? 'ได้เวลาเตรียมตัวไปเรียนแล้ว 📚' : 'แตะเพื่อปิดหรือเลื่อนปลุก',
-    sound: ALARM_SOUND,
+    sound: soundFile(alarm.sound),
     categoryIdentifier: 'alarm',
     priority: Notifications.AndroidNotificationPriority.MAX,
     interruptionLevel: 'timeSensitive',
-    data: { type: 'alarm', alarmId: alarm.id, ...(key ? { key } : {}) },
+    data: { type: 'alarm', alarmId: alarm.id, sound: notifSoundId(alarm.sound), ...(key ? { key } : {}) },
   };
 }
 
@@ -180,11 +196,11 @@ function ringContent(
   return {
     title: repeat ? `⏰ ${title} (ปลุกซ้ำ)` : `⏰ ${title}`,
     body,
-    sound: ALARM_SOUND,
+    sound: soundFile(),
     categoryIdentifier: extra?.sessionId ? 'class-alarm' : 'alarm',
     priority: Notifications.AndroidNotificationPriority.MAX,
     interruptionLevel: 'timeSensitive',
-    data: { type: 'alarm', alarmId: ringId, key, ...extra },
+    data: { type: 'alarm', alarmId: ringId, key, sound: notifSoundId(), ...extra },
   };
 }
 
@@ -200,11 +216,11 @@ function ringRequests(
 ): Req[] {
   const key = occurrenceKey(ringId, at);
   if (dismissed.has(key)) return [];
-  const out = [dateReq(`alarm:${ringId}:${key}:0`, at, ringContent(ringId, title, body, 0, key, extra), CHANNEL.alarm, 'alarmClock')];
+  const out = [dateReq(`alarm:${ringId}:${key}:0`, at, ringContent(ringId, title, body, 0, key, extra), alarmChannel(), 'alarmClock')];
   if (dayIndex <= 2) {
     for (let r = 1; r <= ALARM_REPEATS; r++) {
       const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
-      out.push(dateReq(`alarm:${ringId}:${key}:${r}`, rt, ringContent(ringId, title, body, r, key, extra), CHANNEL.alarm, 'alarmClock'));
+      out.push(dateReq(`alarm:${ringId}:${key}:${r}`, rt, ringContent(ringId, title, body, r, key, extra), alarmChannel(), 'alarmClock'));
     }
   }
   return out;
@@ -255,7 +271,8 @@ function buildAlarmRequests(data: AppData & { dismissedAlarms: string[] }, now: 
 
   for (const alarm of data.alarms) {
     if (!alarm.enabled) continue;
-    const durable = alarm.mode === 'fixed' && alarm.days.length > 0 && !alarm.skipHolidays;
+    // trigger รายสัปดาห์ใช้นาฬิกาของเครื่อง จึงใช้ได้เฉพาะตอนเขตเวลาแอป = เครื่อง
+    const durable = alarm.mode === 'fixed' && alarm.days.length > 0 && !alarm.skipHolidays && !getAppTimeZone();
     if (durable) {
       // ตั้งแบบรายสัปดาห์ ทำงานต่อได้แม้ไม่เปิดแอปนาน
       const [hour, minute] = alarm.time.split(':').map(Number);
@@ -268,7 +285,7 @@ function buildAlarmRequests(data: AppData & { dismissedAlarms: string[] }, now: 
             weekday: day + 1, // expo: 1 = อาทิตย์
             hour,
             minute,
-            channelId: CHANNEL.alarm,
+            channelId: alarmChannel(alarm.sound),
             delivery: 'alarmClock',
           },
         });
@@ -285,12 +302,12 @@ function buildAlarmRequests(data: AppData & { dismissedAlarms: string[] }, now: 
       const key = occurrenceKey(alarm.id, at);
       if (dismissed.has(key)) continue;
       if (!durable) {
-        dated.push(dateReq(`alarm:${alarm.id}:${key}:0`, at, alarmContent(alarm, 0, key), CHANNEL.alarm, 'alarmClock'));
+        dated.push(dateReq(`alarm:${alarm.id}:${key}:0`, at, alarmContent(alarm, 0, key), alarmChannel(alarm.sound), 'alarmClock'));
       }
       if (i <= 2) {
         for (let r = 1; r <= ALARM_REPEATS; r++) {
           const rt = new Date(at.getTime() + r * ALARM_REPEAT_GAP_MIN * 60000);
-          dated.push(dateReq(`alarm:${alarm.id}:${key}:${r}`, rt, alarmContent(alarm, r, key), CHANNEL.alarm, 'alarmClock'));
+          dated.push(dateReq(`alarm:${alarm.id}:${key}:${r}`, rt, alarmContent(alarm, r, key), alarmChannel(alarm.sound), 'alarmClock'));
         }
       }
       if (alarm.days.length === 0 && alarm.mode === 'fixed') break; // ครั้งเดียว
@@ -467,6 +484,8 @@ export function rescheduleAll(data: AppData & { dismissedAlarms: string[] }): Pr
 async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Promise<number> {
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return 0;
+  soundCtx.main = data.settings.alarmSound;
+  soundCtx.fallback = data.settings.alarmSoundFallback;
 
   const existing = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
@@ -477,7 +496,7 @@ async function doReschedule(data: AppData & { dismissedAlarms: string[] }): Prom
   // ยกเลิกปลุกเต็มจอที่ตั้งไว้ (ไม่แตะอันที่กำลังดังอยู่)
   if (ANDROID_FULLSCREEN) await cancelFsByPrefix(MANAGED, false).catch((e) => console.warn('fs cancel', e));
 
-  const now = new Date();
+  const now = appNow();
   const limit = Platform.OS === 'ios' ? IOS_LIMIT : ANDROID_LIMIT;
   const ephemeralCount = existing.filter((n) => n.identifier.startsWith(EPHEMERAL)).length;
   const { weekly, dated: alarmOnly } = buildAlarmRequests(data, now);
@@ -533,6 +552,7 @@ function toFs(req: Notifications.NotificationRequestInput, now: Date) {
     at,
     weekly,
     classCancel: !!data.sessionId,
+    sound: data.sound,
   };
 }
 
@@ -576,7 +596,8 @@ export async function scheduleSnooze(alarm: Alarm) {
       id: `${EPHEMERAL}snooze:${alarm.id}:${at.getTime()}`,
       title: `⏰ ${alarm.label || 'ตื่นได้แล้ว!'} (เลื่อนปลุก)`,
       body: `เลื่อนปลุก ${alarm.snoozeMin} นาที`,
-      data: { type: 'alarm', alarmId: alarm.id },
+      data: { type: 'alarm', alarmId: alarm.id, sound: notifSoundId(alarm.sound) },
+      sound: notifSoundId(alarm.sound),
       at,
     });
     return at;
@@ -587,7 +608,7 @@ export async function scheduleSnooze(alarm: Alarm) {
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date: at,
-      channelId: CHANNEL.alarm,
+      channelId: alarmChannel(alarm.sound),
       delivery: 'alarmClock',
     },
   });

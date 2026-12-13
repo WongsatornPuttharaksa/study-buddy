@@ -248,7 +248,11 @@ export default function RootLayout() {
           <Stack.Screen name="share-timetable" options={{ title: 'แชร์ตารางเรียน', presentation: 'modal' }} />
           <Stack.Screen name="scan" options={{ title: 'สแกนตารางจากเพื่อน', presentation: 'modal' }} />
           <Stack.Screen name="focus" options={{ title: 'โหมดโฟกัส' }} />
-          <Stack.Screen name="settings" options={{ title: 'ตั้งค่า' }} />
+          <Stack.Screen name="settings" options={{ title: 'การแจ้งเตือน' }} />
+          <Stack.Screen name="theme" options={{ title: 'ธีม & สี' }} />
+          <Stack.Screen name="sounds" options={{ title: 'เสียงปลุก' }} />
+          <Stack.Screen name="timezone" options={{ title: 'เขตเวลา' }} />
+          <Stack.Screen name="stats" options={{ title: 'สถิติการเรียน' }} />
           <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="alarm-ring" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>

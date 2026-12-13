@@ -8,11 +8,13 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { BUILTIN_SOUNDS, isBuiltin } from '@/src/data/sounds';
 import type * as NotifyKit from 'react-native-notify-kit';
 
 export const ANDROID_FULLSCREEN = Platform.OS === 'android' && Constants.appOwnership !== 'expo';
 
-export const FS_CHANNEL = 'alarm-fullscreen-v1';
+/** channel ต่อเสียง (Android ผูกเสียงกับ channel) */
+export const fsChannel = (sound?: string) => `alarm-fs-${isBuiltin(sound) ? sound : 'alarm'}-v2`;
 
 type Lib = typeof NotifyKit;
 let lib: Lib | null = null;
@@ -41,22 +43,26 @@ export interface FsAlarm {
   weekly?: boolean;
   /** มีปุ่ม "ยกคลาส" */
   classCancel?: boolean;
+  /** id เสียงในแอป (alarm, chime, ...) */
+  sound?: string;
 }
 
 export async function setupFullScreenChannel() {
   const k = notifyKit();
   if (!k) return;
-  await k.default.createChannel({
-    id: FS_CHANNEL,
-    name: 'นาฬิกาปลุก (เต็มจอ)',
-    description: 'ปลุกแบบเปิดหน้าจอขึ้นมาเอง',
-    importance: k.AndroidImportance.HIGH,
-    sound: 'alarm',
-    vibration: true,
-    vibrationPattern: [300, 800, 400, 800],
-    bypassDnd: true,
-    visibility: k.AndroidVisibility.PUBLIC,
-  });
+  for (const snd of BUILTIN_SOUNDS) {
+    await k.default.createChannel({
+      id: fsChannel(snd.id),
+      name: `นาฬิกาปลุกเต็มจอ: ${snd.name}`,
+      description: 'ปลุกแบบเปิดหน้าจอขึ้นมาเอง',
+      importance: k.AndroidImportance.HIGH,
+      sound: snd.id,
+      vibration: true,
+      vibrationPattern: [300, 800, 400, 800],
+      bypassDnd: true,
+      visibility: k.AndroidVisibility.PUBLIC,
+    });
+  }
 }
 
 export async function scheduleFsAlarm(a: FsAlarm) {
@@ -74,13 +80,13 @@ export async function scheduleFsAlarm(a: FsAlarm) {
       body: a.body,
       data: a.data,
       android: {
-        channelId: FS_CHANNEL,
+        channelId: fsChannel(a.sound),
         category: k.AndroidCategory.ALARM,
         importance: k.AndroidImportance.HIGH,
         visibility: k.AndroidVisibility.PUBLIC,
         smallIcon: 'notification_icon',
         color: '#5B5BD6',
-        sound: 'alarm',
+        sound: isBuiltin(a.sound) ? a.sound : 'alarm',
         loopSound: true,
         ongoing: true,
         autoCancel: false,
@@ -157,7 +163,7 @@ export async function openFullScreenSettings() {
       data: `package:${pkg}`,
     });
   } catch {
-    await notifyKit()?.default.openNotificationSettings(FS_CHANNEL);
+    await notifyKit()?.default.openNotificationSettings();
   }
 }
 

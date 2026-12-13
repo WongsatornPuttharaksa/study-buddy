@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
@@ -31,8 +32,8 @@ export default function ActivityEditor() {
         emoji: p?.emoji ?? '✨',
         color: p?.color ?? SUBJECT_COLORS[state.activities.length % SUBJECT_COLORS.length],
         repeat: 'weekly',
-        date: ymd(new Date()),
-        days: [new Date().getDay() as Activity['days'][number]],
+        date: ymd(appNow()),
+        days: [appNow().getDay() as Activity['days'][number]],
         start: '17:00',
         end: '18:00',
         remindBefore: 10,
@@ -50,8 +51,8 @@ export default function ActivityEditor() {
   const preview = { ...state, activities: [a] };
   let nextAt: Date | null = null;
   for (let i = 0; i < 60 && !nextAt; i++) {
-    const it = activitiesOn(preview, addDays(startOfDay(new Date()), i))[0];
-    if (it && it.start > new Date()) nextAt = it.start;
+    const it = activitiesOn(preview, addDays(startOfDay(appNow()), i))[0];
+    if (it && it.start > appNow()) nextAt = it.start;
   }
 
   const save = async () => {

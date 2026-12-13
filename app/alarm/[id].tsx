@@ -5,6 +5,7 @@ import { Alert, View } from 'react-native';
 import { DayPicker, TimeField } from '@/src/components/pickers';
 import { Button, Card, Chip, Field, haptic, Screen, T, ToggleRow } from '@/src/components/ui';
 import { ensurePermission } from '@/src/services/notifications';
+import { BUILTIN_SOUNDS } from '@/src/data/sounds';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
 import type { Alarm } from '@/src/types';
@@ -84,6 +85,17 @@ export default function AlarmEditor() {
       <Card>
         <ToggleRow icon="sparkles-outline" label="ไม่ปลุกในวันหยุดนักขัตฤกษ์" hint="รวมวันหยุดที่คุณเพิ่มเอง" value={alarm.skipHolidays} onChange={(v) => set({ skipHolidays: v })} />
         <ToggleRow icon="calculator-outline" label="ต้องแก้โจทย์เลขก่อนปิด" hint="กันกดปิดแล้วหลับต่อ 😆" value={alarm.challenge} onChange={(v) => set({ challenge: v })} />
+        <T size={13} sub weight="600">เสียงปลุก</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <Chip label="ตามค่าหลัก" active={!alarm.sound} onPress={() => set({ sound: undefined })} />
+          {BUILTIN_SOUNDS.map((s) => (
+            <Chip key={s.id} label={`${s.emoji} ${s.name}`} active={alarm.sound === s.id} onPress={() => set({ sound: s.id })} />
+          ))}
+          {state.customSounds.map((s) => (
+            <Chip key={s.id} label={`🎵 ${s.name}`} active={alarm.sound === `custom:${s.id}`} onPress={() => set({ sound: `custom:${s.id}` })} />
+          ))}
+          <Chip label="+ นำเข้าเสียง" onPress={() => router.push('/sounds')} />
+        </View>
         <T size={13} sub weight="600">เลื่อนปลุก (Snooze)</T>
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {SNOOZES.map((m) => (
@@ -104,7 +116,7 @@ export default function AlarmEditor() {
         variant="soft"
         icon="volume-high-outline"
         title="ทดสอบหน้าปลุก"
-        onPress={() => router.push({ pathname: '/alarm-ring', params: { preview: '1', label: alarm.label, challenge: alarm.challenge ? '1' : '' } })}
+        onPress={() => router.push({ pathname: '/alarm-ring', params: { preview: '1', label: alarm.label, challenge: alarm.challenge ? '1' : '', sound: alarm.sound ?? '' } })}
       />
       {existing && (
         <Button

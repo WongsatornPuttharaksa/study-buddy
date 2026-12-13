@@ -83,6 +83,15 @@ export interface Alarm {
   snoozeMin: number;
   /** ต้องแก้โจทย์เลขก่อนปิดปลุก (กันกดปิดแล้วหลับต่อ) */
   challenge: boolean;
+  /** เสียงปลุกเฉพาะของนาฬิกานี้ (ว่าง = ใช้เสียงหลัก) */
+  sound?: string;
+}
+
+export interface CustomSound {
+  id: string;
+  name: string;
+  /** ไฟล์ที่คัดลอกไว้ในแอป */
+  uri: string;
 }
 
 export interface Activity {
@@ -154,5 +163,13 @@ export interface Settings {
   haptics: boolean;
   onboarded: boolean;
   themeMode: 'system' | 'light' | 'dark';
-  accent: 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange';
+  accent: 'indigo' | 'mono' | 'blue' | 'green' | 'pink' | 'orange' | 'custom';
+  /** สีหลักที่เลือกเองจากจานสี (#RRGGBB) */
+  customAccent: string;
+  /** 'device' = ตามเครื่อง หรือชื่อเขตเวลา IANA เช่น Asia/Tokyo */
+  timeZone: string;
+  /** เสียงปลุกหลัก: id เสียงในแอป หรือ custom:<id> */
+  alarmSound: string;
+  /** เสียงสำรองตอนแจ้งเตือน ถ้าเสียงหลักเป็นเสียงที่นำเข้าเอง */
+  alarmSoundFallback: string;
 }

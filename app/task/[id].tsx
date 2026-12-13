@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
@@ -40,7 +41,7 @@ export default function TaskEditor() {
         id: uid(),
         title: '',
         kind: 'homework',
-        due: atTime(addDays(new Date(), 1), '23:59').toISOString(),
+        due: atTime(addDays(appNow(), 1), '23:59').toISOString(),
         remindBefore: [1440, 180],
         done: false,
       },
@@ -51,10 +52,10 @@ export default function TaskEditor() {
     ...(nextClass
       ? [{ label: `📚 คาบหน้า (${DAY_NAMES_TH[nextClass.start.getDay()]} ${nextClass.session.start})`, at: nextClass.start }]
       : []),
-    { label: 'คืนนี้', at: atTime(new Date(), '23:59') },
-    { label: 'พรุ่งนี้', at: atTime(addDays(new Date(), 1), '23:59') },
-    { label: '3 วัน', at: atTime(addDays(new Date(), 3), '23:59') },
-    { label: 'สัปดาห์หน้า', at: atTime(addDays(new Date(), 7), '23:59') },
+    { label: 'คืนนี้', at: atTime(appNow(), '23:59') },
+    { label: 'พรุ่งนี้', at: atTime(addDays(appNow(), 1), '23:59') },
+    { label: '3 วัน', at: atTime(addDays(appNow(), 3), '23:59') },
+    { label: 'สัปดาห์หน้า', at: atTime(addDays(appNow(), 7), '23:59') },
   ];
 
   useLayoutEffect(() => {

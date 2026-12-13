@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
@@ -43,10 +44,10 @@ export function quickLog(a: Activity) {
     emoji: a.emoji,
     color: a.color,
     activityId: a.id,
-    date: ymd(new Date()),
+    date: ymd(appNow()),
     time: a.start,
     minutes: minutes || undefined,
-    createdAt: new Date().toISOString(),
+    createdAt: appNow().toISOString(),
   });
   haptic('success');
 }
@@ -171,7 +172,7 @@ export const MOODS = ['😄', '🙂', '😐', '😩', '🔥'];
 export function ActivityLogList() {
   const t = useTheme();
   const logs = useApp((s) => s.activityLogs);
-  const today = startOfDay(new Date());
+  const today = startOfDay(appNow());
   const weekStart = ymd(addDays(today, -6));
   const weekLogs = logs.filter((l) => l.date >= weekStart);
   const weekMin = weekLogs.reduce((s, l) => s + (l.minutes ?? 0), 0);

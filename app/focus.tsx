@@ -1,3 +1,4 @@
+import { appNow } from '@/src/utils/clock';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -82,7 +83,7 @@ export default function FocusScreen() {
 
   const mm = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss = String(remaining % 60).padStart(2, '0');
-  const todayMin = focusLogs.filter((f) => f.date === ymd(new Date())).reduce((s, f) => s + f.minutes, 0);
+  const todayMin = focusLogs.filter((f) => f.date === ymd(appNow())).reduce((s, f) => s + f.minutes, 0);
   const color = phase === 'break' ? t.success : t.primary;
 
   return (

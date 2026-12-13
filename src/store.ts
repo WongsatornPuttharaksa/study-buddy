@@ -3,7 +3,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { THAI_PUBLIC_HOLIDAYS } from '@/src/data/thaiHolidays';
+import { appNow, setAppTimeZone } from '@/src/utils/clock';
 import type {
+  CustomSound,
   ClassException,
   Activity,
   ActivityLog,
@@ -41,6 +43,10 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   themeMode: 'system',
   accent: 'indigo',
+  customAccent: '#7C3AED',
+  timeZone: 'device',
+  alarmSound: 'alarm',
+  alarmSoundFallback: 'alarm',
 };
 
 export interface AppData {
@@ -49,6 +55,7 @@ export interface AppData {
   notes: Note[];
   tasks: Task[];
   alarms: Alarm[];
+  customSounds: CustomSound[];
   classExceptions: ClassException[];
   activities: Activity[];
   activityLogs: ActivityLog[];
@@ -76,6 +83,8 @@ interface AppState extends AppData {
   deleteTask: (id: string) => void;
   toggleTask: (id: string) => void;
 
+  addCustomSound: (s: CustomSound) => void;
+  removeCustomSound: (id: string) => void;
   cancelClass: (sessionId: string, date: YMD, reason: string) => void;
   restoreClass: (sessionId: string, date: YMD) => void;
   saveActivity: (a: Activity) => void;
@@ -103,6 +112,7 @@ const EMPTY: AppData = {
   notes: [],
   tasks: [],
   alarms: [],
+  customSounds: [],
   classExceptions: [],
   activities: [],
   activityLogs: [],
@@ -180,6 +190,16 @@ export const useApp = create<AppState>()(
       toggleTask: (id) =>
         set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) })),
 
+      addCustomSound: (snd) => set((s) => ({ customSounds: [...s.customSounds, snd] })),
+      removeCustomSound: (id) =>
+        set((s) => {
+          const key = `custom:${id}`;
+          return {
+            customSounds: s.customSounds.filter((x) => x.id !== id),
+            alarms: s.alarms.map((a) => (a.sound === key ? { ...a, sound: undefined } : a)),
+            settings: s.settings.alarmSound === key ? { ...s.settings, alarmSound: s.settings.alarmSoundFallback } : s.settings,
+          };
+        }),
       cancelClass: (sessionId, date, reason) =>
         set((s) => {
           const cutoff = ymd(new Date(Date.now() - 60 * 86400000));
@@ -227,7 +247,7 @@ export const useApp = create<AppState>()(
         set((s) => ({
           focusLogs: [
             ...s.focusLogs.slice(-500),
-            { id: uid(), date: ymd(new Date()), minutes, subjectId },
+            { id: uid(), date: ymd(appNow()), minutes, subjectId },
           ],
         })),
       updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
@@ -250,6 +270,7 @@ export const useApp = create<AppState>()(
         notes: s.notes,
         tasks: s.tasks,
         alarms: s.alarms,
+        customSounds: s.customSounds,
         classExceptions: s.classExceptions,
         activities: s.activities,
         activityLogs: s.activityLogs,
@@ -281,3 +302,9 @@ export function holidayMap(state: Pick<AppData, 'customHolidays' | 'disabledHoli
   }
   return map;
 }
+
+// ซิงก์เขตเวลาของแอปกับการตั้งค่า (ต้องทำก่อนคำนวณเวลาใด ๆ)
+const syncTimeZone = () => setAppTimeZone(useApp.getState().settings.timeZone);
+syncTimeZone();
+useApp.subscribe(syncTimeZone);
+useApp.persist.onFinishHydration(syncTimeZone);
