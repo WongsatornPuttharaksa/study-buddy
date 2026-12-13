@@ -1,3 +1,4 @@
+import { is12h } from '@/src/utils/time';
 import { hm } from '@/src/utils/time';
 import { getAppTimeZone, ZONES } from '@/src/utils/clock';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -176,9 +177,9 @@ export default function TodayScreen() {
                   onPress={() => router.push({ pathname: '/class-cancel', params: { sessionId: c.session.id, date: ymd(today) } })}
                   style={[styles.timelineRow, { opacity: past || c.cancelled ? 0.45 : 1 }]}
                 >
-                  <View style={{ width: 52 }}>
-                    <T weight="700" size={14}>{hm(c.session.start)}</T>
-                    <T sub size={12}>{hm(c.session.end)}</T>
+                  <View style={{ width: is12h() ? 74 : 52 }}>
+                    <T weight="700" size={14} numberOfLines={1}>{hm(c.session.start)}</T>
+                    <T sub size={12} numberOfLines={1}>{hm(c.session.end)}</T>
                   </View>
                   <View style={styles.timelineDotCol}>
                     <View style={[styles.timelineDot, { backgroundColor: c.subject.color, transform: [{ scale: live ? 1.4 : 1 }] }]} />
