@@ -1,0 +1,44 @@
+name: Update app icon
+
+# อัปโหลดรูปโลโก้ไปที่ assets/source/logo.png แล้ว workflow นี้จะ
+# สร้างไอคอนทุกขนาด -> commit -> build .apk ใหม่ -> ส่งอัปเดต Expo Go
+on:
+  push:
+    branches: [main]
+    paths: ['assets/source/logo.png']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Generate icons
+        run: |
+          pip install pillow
+          python3 scripts/make-icons.py
+
+      - name: Commit icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/images
+          git diff --cached --quiet && echo "no change" && exit 0
+          git commit -m "chore: regenerate app icons from logo"
+          git push
+
+      - name: Build new APK and publish Expo update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run android-apk.yml --ref main
+          gh workflow run eas-update.yml --ref main

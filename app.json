@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "StudyBuddy เพื่อนเรียน",
+    "name": "StudyBuddy",
     "slug": "study-buddy",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,8 +18,9 @@
     "android": {
       "package": "com.studybuddy.app",
       "adaptiveIcon": {
-        "backgroundColor": "#5B5BD6",
-        "foregroundImage": "./assets/images/adaptive-icon.png"
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundImage": "./assets/images/adaptive-bg.png",
+        "backgroundColor": "#2563EB"
       },
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -46,9 +47,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#5B5BD6"
+          "backgroundColor": "#FFFFFF"
         }
       ],
       [

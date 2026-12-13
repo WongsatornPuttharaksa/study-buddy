@@ -127,7 +127,7 @@ export default function SettingsHub() {
 
       <View style={{ alignItems: 'center', marginTop: 8 }}>
         <T sub size={12}>
-          StudyBuddy เพื่อนเรียน v{Constants.expoConfig?.version ?? '1.0.0'} • ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณ
+          StudyBuddy v{Constants.expoConfig?.version ?? '1.0.0'} • ข้อมูลทั้งหมดเก็บไว้ในเครื่องของคุณ
         </T>
       </View>
     </Screen>
