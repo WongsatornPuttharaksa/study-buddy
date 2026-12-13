@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
-import type { ComponentProps, ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   LayoutAnimation,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -55,18 +57,77 @@ export function Screen({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const content = [{ padding: padded ? 16 : 0, paddingBottom: insets.bottom + 96, gap: 14 }, style];
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const innerRef = useRef<ComponentRef<typeof View>>(null);
+  const scrollY = useRef(0);
+  const kbTop = useRef<number | null>(null);
+  const [kb, setKb] = useState(0);
+
+  /** เลื่อนให้ช่องที่กำลังพิมพ์อยู่เหนือคีย์บอร์ด */
+  const revealFocused = useCallback(() => {
+    const input = TextInput.State.currentlyFocusedInput();
+    const sv = scrollRef.current;
+    const inner = innerRef.current;
+    if (!input || !sv || !inner || kbTop.current == null) return;
+    sv.measureInWindow((_x, svY, _w, svH) => {
+      const visible = Math.min(svH, (kbTop.current ?? svY + svH) - svY);
+      input.measureLayout(
+        inner as never,
+        (_ix, iy, _iw, ih) => {
+          const bottomNeeded = iy + ih + 24;
+          if (bottomNeeded > scrollY.current + visible) {
+            sv.scrollTo({ y: bottomNeeded - visible, animated: true });
+          } else if (iy < scrollY.current) {
+            sv.scrollTo({ y: Math.max(0, iy - 16), animated: true });
+          }
+        },
+        () => undefined,
+      );
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!scroll) return;
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, (e) => {
+      kbTop.current = e.endCoordinates.screenY;
+      setKb(e.endCoordinates.height);
+      setTimeout(revealFocused, Platform.OS === 'ios' ? 280 : 60);
+    });
+    const hide = Keyboard.addListener(hideEvt, () => {
+      kbTop.current = null;
+      setKb(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [scroll, revealFocused]);
+
+  const content = [{ padding: padded ? 16 : 0, paddingBottom: insets.bottom + 96 + kb, gap: 14 }, style];
   if (!scroll) return <View style={[{ flex: 1, backgroundColor: t.bg }, content]}>{children}</View>;
   return (
     <ScrollView
+      ref={scrollRef}
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={content}
+      contentContainerStyle={{ flexGrow: 1 }}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
+      keyboardDismissMode="interactive"
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
+      scrollEventThrottle={32}
+      onScroll={(e) => {
+        scrollY.current = e.nativeEvent.contentOffset.y;
+      }}
+      // พิมพ์หลายบรรทัดแล้วช่องยาวขึ้น: เลื่อนตามให้ยังเห็นบรรทัดที่พิมพ์
+      onContentSizeChange={() => {
+        if (kbTop.current != null) revealFocused();
+      }}
     >
-      {children}
+      <View ref={innerRef} collapsable={false} style={content}>
+        {children}
+      </View>
     </ScrollView>
   );
 }

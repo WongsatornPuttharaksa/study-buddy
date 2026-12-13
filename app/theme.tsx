@@ -52,8 +52,10 @@ export default function ThemeScreen() {
             <Pressable
               key={a.key}
               onPress={() => {
-                haptic();
+                haptic('success');
                 updateSettings({ accent: a.key });
+                // ให้ช่องรหัสสีตรงกับสีที่เลือก กันกด "ใช้สีนี้" แล้วเด้งกลับเป็นสีเก่า
+                setHex(preview.primary.toUpperCase());
               }}
               style={[styles.item, { backgroundColor: t.card, borderColor: on ? preview.primary : 'transparent' }]}
             >
@@ -61,6 +63,7 @@ export default function ThemeScreen() {
                 {a.key === 'mono' && <View style={[styles.half, { backgroundColor: t.dark ? '#16161D' : '#F4F4F8' }]} />}
               </View>
               <T size={12} weight={on ? '800' : '500'}>{a.name}</T>
+              {on && <T size={10} weight="700" color={preview.primary}>✓ ใช้อยู่</T>}
             </Pressable>
           );
         })}
@@ -106,8 +109,8 @@ export default function ThemeScreen() {
         </View>
         <Button
           small
-          title="ใช้สีนี้"
-          disabled={!/^#[0-9a-fA-F]{6}$/.test(hex)}
+          title={settings.accent === 'custom' && settings.customAccent.toUpperCase() === hex.toUpperCase() ? '✓ ใช้สีนี้อยู่' : 'ใช้สีนี้'}
+          disabled={!/^#[0-9a-fA-F]{6}$/.test(hex) || (settings.accent === 'custom' && settings.customAccent.toUpperCase() === hex.toUpperCase())}
           onPress={() => pickCustom(hex.toUpperCase())}
         />
       </Card>

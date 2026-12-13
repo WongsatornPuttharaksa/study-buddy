@@ -306,21 +306,28 @@ export function MonthCalendar({
                 haptic();
                 onSelect?.(key);
               }}
-              style={[
-                styles.calCell,
-                isSel && { backgroundColor: t.primary },
-                !isSel && mark ? { backgroundColor: tint(mark, 0.18) } : null,
-                key === today && !isSel && { borderWidth: 1.5, borderColor: t.primary },
-              ]}
+              style={styles.calCell}
             >
-              <Text
-                style={{
-                  color: isSel ? t.onPrimary : mark ? mark : d.getDay() === 0 || d.getDay() === 6 ? t.sub : t.text,
-                  fontWeight: isSel || mark || key === today ? '700' : '500',
-                }}
+              <View
+                style={[
+                  styles.calCircle,
+                  isSel && { backgroundColor: t.primary },
+                  !isSel && mark ? { backgroundColor: tint(mark, 0.18) } : null,
+                  key === today && !isSel && { borderWidth: 1.5, borderColor: t.primary },
+                ]}
               >
-                {d.getDate()}
-              </Text>
+                <Text
+                  style={[
+                    styles.calNum,
+                    {
+                      color: isSel ? t.onPrimary : mark ? mark : d.getDay() === 0 || d.getDay() === 6 ? t.sub : t.text,
+                      fontWeight: isSel || mark || key === today ? '700' : '500',
+                    },
+                  ]}
+                >
+                  {d.getDate()}
+                </Text>
+              </View>
             </Pressable>
           );
         })}
@@ -395,13 +402,10 @@ const styles = StyleSheet.create({
   calRow: { flexDirection: 'row' },
   calDow: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600' },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  calCell: {
-    width: `${100 / 7}%`,
-    aspectRatio: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 999,
-  },
+  calCell: { width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' },
+  // วงกลมขนาดคงที่ + บรรทัดตัวเลขสูงพอดี ให้ตัวเลขอยู่กลางวงจริง ๆ (ฟอนต์ไทยมีพื้นที่ด้านบนเผื่อสระ)
+  calCircle: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  calNum: { fontSize: 15, lineHeight: 18, textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
   swatch: {
     width: 34,
     height: 34,
