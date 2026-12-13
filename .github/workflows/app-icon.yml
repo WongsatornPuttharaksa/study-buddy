@@ -31,7 +31,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/images
+          git add assets/images assets/source/android-preview.png
           git diff --cached --quiet && echo "no change" && exit 0
           git commit -m "chore: regenerate app icons from logo"
           git push
