@@ -1,29 +1,52 @@
-import { hm } from '@/src/utils/time';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Alert, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Share, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
 import { buildQR, QRCode } from '@/src/components/QRCode';
-import { Button, Card, Screen, T, ToggleRow } from '@/src/components/ui';
+import { Button, Card, Screen, Segmented, T, ToggleRow } from '@/src/components/ui';
 import { encodeTimetable } from '@/src/services/timetableShare';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
 import { subjectLabel } from '@/src/utils/subject';
-import { DAY_COLORS, DAY_SHORT_TH, WEEK_ORDER } from '@/src/utils/time';
+import { DAY_NAMES_TH, hm, WEEK_ORDER } from '@/src/utils/time';
+
+type Mode = 'qr' | 'text';
 
 export default function ShareTimetable() {
   const t = useTheme();
+  const { width } = useWindowDimensions();
   const { subjects, sessions } = useApp();
+  const [mode, setMode] = useState<Mode>('qr');
   const [withTeacher, setWithTeacher] = useState(true);
   const [busy, setBusy] = useState(false);
-  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const qrRef = useRef<ComponentRef<typeof View>>(null);
 
   const code = useMemo(() => encodeTimetable(subjects, sessions, withTeacher), [subjects, sessions, withTeacher]);
   const qrOk = useMemo(() => buildQR(code) !== null, [code]);
-  const map = new Map(subjects.map((s) => [s.id, s]));
-  const days = WEEK_ORDER.filter((d) => sessions.some((s) => s.day === d));
+  const qrSize = Math.min(width - 64, 420);
+
+  /** ตารางแบบอ่านง่าย สำหรับโหมดข้อความ */
+  const readable = useMemo(() => {
+    const map = new Map(subjects.map((s) => [s.id, s]));
+    const lines: string[] = ['📚 ตารางเรียนของฉัน'];
+    for (const d of WEEK_ORDER) {
+      const list = sessions.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start));
+      if (!list.length) continue;
+      lines.push('', `วัน${DAY_NAMES_TH[d]}`);
+      for (const s of list) {
+        const subj = map.get(s.subjectId);
+        if (!subj) continue;
+        const room = s.room || subj.room;
+        const extra = [subj.code && subj.code !== subjectLabel(subj) ? subj.code : '', room && `ห้อง ${room}`, withTeacher ? subj.teacher : '']
+          .filter(Boolean)
+          .join(' • ');
+        lines.push(`  ${hm(s.start)}–${hm(s.end)}  ${subjectLabel(subj)}${extra ? `  (${extra})` : ''}`);
+      }
+    }
+    return lines.join('\n');
+  }, [subjects, sessions, withTeacher]);
 
   if (!sessions.length) {
     return (
@@ -33,11 +56,11 @@ export default function ShareTimetable() {
     );
   }
 
-  const shareImage = async () => {
+  const shareQrImage = async () => {
     try {
       setBusy(true);
-      const uri = await captureRef(cardRef, { format: 'png', quality: 1 });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'แชร์ตารางเรียน' });
+      const uri = await captureRef(qrRef, { format: 'png', quality: 1 });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'แชร์ QR ตารางเรียน' });
     } catch (e) {
       Alert.alert('แชร์รูปไม่สำเร็จ', e instanceof Error ? e.message : String(e));
     } finally {
@@ -45,83 +68,78 @@ export default function ShareTimetable() {
     }
   };
 
-  const shareCode = () =>
+  const shareText = () =>
     Share.share({
-      message: `📚 ตารางเรียนจาก StudyBuddy\nคัดลอกข้อความนี้ทั้งหมด แล้ววางในแอป: ตาราง → 📷 → วางข้อความ\n\n${code}`,
+      message: `${readable}\n\n— นำเข้าในแอป StudyBuddy: คัดลอกข้อความนี้ทั้งหมด แล้วไปที่ ตาราง → สแกนจากเพื่อน → วางโค้ด —\n${code}`,
     });
 
   return (
     <Screen>
-      {/* การ์ดที่จะถูกบันทึกเป็นรูป: ใช้สีคงที่ให้อ่านง่ายทั้งโหมดสว่าง/มืด */}
-      <View ref={cardRef} collapsable={false} style={styles.sheet}>
-        <Text style={styles.title}>📚 ตารางเรียนของฉัน</Text>
-        {days.map((d) => (
-          <View key={d} style={styles.dayRow}>
-            <View style={[styles.dayTag, { backgroundColor: DAY_COLORS[d] }]}>
-              <Text style={styles.dayTagText}>{DAY_SHORT_TH[d]}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 3 }}>
-              {sessions
-                .filter((s) => s.day === d)
-                .sort((a, b) => a.start.localeCompare(b.start))
-                .map((s) => {
-                  const subj = map.get(s.subjectId);
-                  if (!subj) return null;
-                  const room = s.room || subj.room;
-                  return (
-                    <Text key={s.id} style={styles.line} numberOfLines={1}>
-                      <Text style={{ fontWeight: '700' }}>{hm(s.start)}–{hm(s.end)}</Text> {subjectLabel(subj)}
-                      {room ? <Text style={{ color: '#6E7080' }}> • {room}</Text> : null}
-                    </Text>
-                  );
-                })}
-            </View>
-          </View>
-        ))}
-        {qrOk && (
-          <View style={styles.qrBox}>
-            <QRCode value={code} size={220} />
-            <Text style={styles.qrHint}>สแกนในแอป StudyBuddy เพื่อนำเข้าตารางนี้</Text>
-          </View>
-        )}
-      </View>
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { key: 'qr', label: 'QR code', icon: 'qr-code-outline' },
+          { key: 'text', label: 'ข้อความ', icon: 'chatbubble-ellipses-outline' },
+        ]}
+      />
 
-      {!qrOk && (
-        <Card>
-          <T weight="700" color={t.warning}>ตารางยาวเกินกว่าจะใส่ใน QR</T>
-          <T sub size={13}>ลองปิด “รวมชื่ออาจารย์” หรือใช้ปุ่ม “แชร์เป็นข้อความ” แทน</T>
-        </Card>
+      {mode === 'qr' ? (
+        <>
+          {qrOk ? (
+            <View ref={qrRef} collapsable={false} style={styles.qrSheet}>
+              <QRCode value={code} size={qrSize} />
+              <Text style={styles.qrHint}>สแกนในแอป StudyBuddy → ตาราง → สแกนจากเพื่อน</Text>
+            </View>
+          ) : (
+            <Card>
+              <T weight="700" color={t.warning}>ตารางยาวเกินกว่าจะใส่ใน QR</T>
+              <T sub size={13}>ลองปิด “รวมชื่ออาจารย์” หรือแชร์แบบข้อความแทน</T>
+            </Card>
+          )}
+          <Button icon="share-outline" title="แชร์รูป QR" onPress={shareQrImage} loading={busy} disabled={!qrOk} />
+          <T sub size={12} style={{ textAlign: 'center' }}>
+            ให้เพื่อนสแกนจากจอนี้ หรือส่งรูป QR ไปแล้วให้เพื่อนเลือกรูปจากคลังภาพ ได้ตารางครบทุกวิชา
+          </T>
+        </>
+      ) : (
+        <>
+          <Card>
+            <Text selectable style={{ color: t.text, fontSize: 13, lineHeight: 20 }}>{readable}</Text>
+          </Card>
+          <Button icon="share-outline" title="แชร์ข้อความ (ส่งทาง LINE ได้)" onPress={shareText} />
+          <Button
+            variant="soft"
+            icon="copy-outline"
+            title="คัดลอกตาราง"
+            onPress={async () => {
+              await Clipboard.setStringAsync(readable);
+              Alert.alert('คัดลอกแล้ว ✅');
+            }}
+          />
+          <Button
+            variant="ghost"
+            icon="code-outline"
+            title="คัดลอกโค้ดนำเข้า"
+            onPress={async () => {
+              await Clipboard.setStringAsync(code);
+              Alert.alert('คัดลอกโค้ดแล้ว ✅', 'ให้เพื่อนวางในแอป: ตาราง → สแกนจากเพื่อน → วางโค้ด');
+            }}
+          />
+          <T sub size={12} style={{ textAlign: 'center' }}>
+            ข้อความที่แชร์มีโค้ดต่อท้าย เพื่อนคัดลอกไปวางในแอปเพื่อนำเข้าตารางได้เลย
+          </T>
+        </>
       )}
 
       <Card>
-        <ToggleRow label="รวมชื่ออาจารย์" hint="ปิดเพื่อให้ QR สแกนง่ายขึ้น" value={withTeacher} onChange={setWithTeacher} />
+        <ToggleRow label="รวมชื่ออาจารย์" hint={mode === 'qr' ? 'ปิดเพื่อให้ QR โปร่งขึ้น สแกนง่ายขึ้น' : undefined} value={withTeacher} onChange={setWithTeacher} />
       </Card>
-
-      <Button icon="image-outline" title="แชร์เป็นรูป (มี QR)" onPress={shareImage} loading={busy} />
-      <Button variant="soft" icon="chatbubble-ellipses-outline" title="แชร์เป็นข้อความ (ส่งทาง LINE ได้)" onPress={shareCode} />
-      <Button
-        variant="ghost"
-        icon="copy-outline"
-        title="คัดลอกโค้ด"
-        onPress={async () => {
-          await Clipboard.setStringAsync(code);
-          Alert.alert('คัดลอกแล้ว ✅', 'ส่งให้เพื่อนวางในหน้า นำเข้าตารางเรียน');
-        }}
-      />
-      <T sub size={12} style={{ textAlign: 'center' }}>
-        เพื่อนเปิดแอป → แท็บ ตาราง → 📷 → “สแกน QR จากเพื่อน” แล้วสแกนจากจอ หรือเลือกรูปที่ส่งไปจากคลังภาพก็ได้
-      </T>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 18, gap: 10 },
-  title: { fontSize: 20, fontWeight: '800', color: '#15151C', marginBottom: 2 },
-  dayRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  dayTag: { width: 34, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  dayTagText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
-  line: { fontSize: 13, color: '#15151C' },
-  qrBox: { alignItems: 'center', gap: 6, marginTop: 6 },
-  qrHint: { fontSize: 12, color: '#6E7080' },
+  qrSheet: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 16, alignItems: 'center', gap: 10 },
+  qrHint: { fontSize: 13, color: '#55576A', textAlign: 'center' },
 });
