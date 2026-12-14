@@ -2,7 +2,7 @@ import { hm } from '@/src/utils/time';
 import { appNow } from '@/src/utils/clock';
 import type { AppData } from '@/src/store';
 import { holidayMap } from '@/src/store';
-import type { Activity, Alarm, ClassSession, Holiday, Subject, Weekday } from '@/src/types';
+import type { Activity, Alarm, ClassException, ClassSession, Holiday, Subject, Weekday } from '@/src/types';
 import { addDays, atTime, fromMinutes, parseYMD, startOfDay, toMinutes, ymd } from '@/src/utils/time';
 
 export interface ClassItem {
@@ -13,6 +13,8 @@ export interface ClassItem {
   room?: string;
   /** เหตุผลถ้าคาบนี้ถูกยกคลาสในวันนั้น */
   cancelled?: string;
+  /** คาบนี้คือการเรียนชด (ไม่ใช่คาบปกติของสัปดาห์) */
+  makeup?: boolean;
 }
 
 export function inSemester(data: Pick<AppData, 'settings'>, date: Date): boolean {
@@ -27,10 +29,9 @@ export function inSemester(data: Pick<AppData, 'settings'>, date: Date): boolean
 export function classesOn(data: AppData, date: Date): ClassItem[] {
   const subjects = new Map(data.subjects.map((s) => [s.id, s]));
   const key = ymd(date);
-  const cancelled = new Map(
-    (data.classExceptions ?? []).filter((e) => e.date === key).map((e) => [e.sessionId, e.reason]),
-  );
-  return data.sessions
+  const exceptions = data.classExceptions ?? [];
+  const cancelled = new Map(exceptions.filter((e) => e.date === key).map((e) => [e.sessionId, e.reason]));
+  const regular: ClassItem[] = data.sessions
     .filter((s) => s.day === date.getDay() && subjects.has(s.subjectId))
     .map((session) => {
       const subject = subjects.get(session.subjectId)!;
@@ -42,13 +43,71 @@ export function classesOn(data: AppData, date: Date): ClassItem[] {
         room: session.room || subject.room,
         cancelled: cancelled.get(session.id),
       };
-    })
-    .sort((a, b) => a.start.getTime() - b.start.getTime());
+    });
+  // คาบเรียนชดที่กำหนดวันไว้ตรงกับวันนี้
+  const makeups: ClassItem[] = exceptions.flatMap((e) => {
+    if (e.makeup?.date !== key) return [];
+    const session = data.sessions.find((s) => s.id === e.sessionId);
+    const subject = session && subjects.get(session.subjectId);
+    if (!session || !subject) return [];
+    const mk = e.makeup;
+    return [
+      {
+        session: { ...session, day: date.getDay() as Weekday, start: mk.start, end: mk.end, room: mk.room || session.room },
+        subject,
+        start: atTime(date, mk.start),
+        end: atTime(date, mk.end),
+        room: mk.room || session.room || subject.room,
+        cancelled: cancelled.get(session.id),
+        makeup: true,
+      },
+    ];
+  });
+  return [...regular, ...makeups].sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 
 /** เฉพาะคาบที่ยังเรียนจริง (ไม่ได้ยกคลาส) */
 export function activeClassesOn(data: AppData, date: Date): ClassItem[] {
   return classesOn(data, date).filter((c) => !c.cancelled);
+}
+
+/**
+ * คาบที่เรียนจริงในวันนั้น: ตัดคาบที่ยกคลาส
+ * คาบปกติจะถูกข้ามถ้าอยู่นอกภาคเรียนหรือตรงวันหยุด (ตามตั้งค่า) แต่คาบเรียนชดนับเสมอ
+ */
+export function liveClassesOn(data: AppData, date: Date): ClassItem[] {
+  const regularOk = inSemester(data, date) && !(data.settings.skipClassOnHoliday && holidayMap(data).has(ymd(date)));
+  return classesOn(data, date).filter((c) => !c.cancelled && (c.makeup || regularOk));
+}
+
+export interface MakeupEntry {
+  exception: ClassException;
+  session: ClassSession;
+  subject: Subject;
+}
+
+function withSessions(data: AppData, list: ClassException[]): MakeupEntry[] {
+  const subjects = new Map(data.subjects.map((s) => [s.id, s]));
+  return list.flatMap((exception) => {
+    const session = data.sessions.find((s) => s.id === exception.sessionId);
+    const subject = session && subjects.get(session.subjectId);
+    return session && subject ? [{ exception, session, subject }] : [];
+  });
+}
+
+/** เรียนชดที่ยังไม่ระบุวัน (เรียงตามวันที่ยกคลาส) */
+export function pendingMakeups(data: AppData): MakeupEntry[] {
+  return withSessions(data, (data.classExceptions ?? []).filter((e) => e.makeup && !e.makeup.date)).sort((a, b) =>
+    a.exception.date.localeCompare(b.exception.date),
+  );
+}
+
+/** เรียนชดที่กำหนดวันแล้วและยังไม่ถึงเวลาเลิกเรียน */
+export function upcomingMakeups(data: AppData, from = appNow()): MakeupEntry[] {
+  return withSessions(
+    data,
+    (data.classExceptions ?? []).filter((e) => e.makeup?.date && atTime(parseYMD(e.makeup.date), e.makeup.end) > from),
+  ).sort((a, b) => (a.exception.makeup?.date ?? '').localeCompare(b.exception.makeup?.date ?? ''));
 }
 
 /** วันที่จะมีคาบนี้ครั้งถัด ๆ ไป (ข้ามวันหยุดตามที่ตั้งไว้) */
@@ -71,13 +130,10 @@ export function holidaysOn(data: AppData, date: Date): Holiday[] {
 
 /** คาบที่กำลังเรียนอยู่ และคาบถัดไป (ค้นหาล่วงหน้าสูงสุด 14 วัน ข้ามวันหยุด) */
 export function nowAndNext(data: AppData, now = appNow()): { current?: ClassItem; next?: ClassItem } {
-  const hmap = holidayMap(data);
   let current: ClassItem | undefined;
   for (let i = 0; i < 14; i++) {
     const day = addDays(startOfDay(now), i);
-    if (!inSemester(data, day)) continue;
-    if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    for (const c of activeClassesOn(data, day)) {
+    for (const c of liveClassesOn(data, day)) {
       if (i === 0 && c.start <= now && c.end > now) current = c;
       else if (c.start > now) return { current, next: c };
     }
@@ -91,8 +147,7 @@ export function alarmTimeOn(data: AppData, alarm: Alarm, day: Date): Date | null
   if (alarm.skipHolidays && holidayMap(data).has(ymd(day))) return null;
   if (alarm.mode === 'smart') {
     if (alarm.days.length && !alarm.days.includes(day.getDay() as Alarm['days'][number])) return null;
-    if (!inSemester(data, day)) return null;
-    const first = activeClassesOn(data, day)[0];
+    const first = activeClassesOn(data, day).find((c) => c.makeup || inSemester(data, day));
     if (!first) return null;
     return atTime(day, fromMinutes(toMinutes(first.session.start) - alarm.smartOffsetMin));
   }
@@ -155,7 +210,7 @@ export function activitiesOn(data: AppData, date: Date): ActivityItem[] {
 }
 
 /** สิ่งที่ "ปลุก" ได้: นาฬิกาปลุก, กิจกรรม (act:<id>) หรือคาบเรียน (class:<sessionId>) */
-export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alarm' | 'activity' | 'class'; detail?: string }) | undefined {
+export function findRingable(data: AppData, id?: string, date?: string): (Alarm & { kind: 'alarm' | 'activity' | 'class'; detail?: string }) | undefined {
   if (!id) return undefined;
   const base = {
     enabled: true,
@@ -182,13 +237,15 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
     const s = data.sessions.find((x) => x.id === id.slice(6));
     const subj = s && data.subjects.find((x) => x.id === s.subjectId);
     if (!s || !subj) return undefined;
-    const room = s.room || subj.room;
+    // ถ้าเป็นการปลุกของวันเรียนชด ให้ใช้เวลา/ห้องของการเรียนชด
+    const mk = date ? data.classExceptions?.find((e) => e.sessionId === s.id && e.makeup?.date === date)?.makeup : undefined;
+    const room = mk?.room || s.room || subj.room;
     return {
       ...base,
       id,
       kind: 'class',
-      label: `📚 ${subj.name}`,
-      detail: [`${hm(s.start)}–${hm(s.end)}`, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • '),
+      label: `📚 ${subj.name}${mk ? ' (เรียนชด)' : ''}`,
+      detail: [`${hm(mk?.start ?? s.start)}–${hm(mk?.end ?? s.end)}`, room && `ห้อง ${room}`, subj.teacher].filter(Boolean).join(' • '),
     };
   }
   const alarm = data.alarms.find((x) => x.id === id);
@@ -197,12 +254,9 @@ export function findRingable(data: AppData, id?: string): (Alarm & { kind: 'alar
 
 /** คาบถัดไปของวิชา (ข้ามวันหยุดถ้าตั้งไว้) ค้นหาล่วงหน้า 28 วัน */
 export function nextClassOf(data: AppData, subjectId: string, after = appNow()): ClassItem | undefined {
-  const hmap = holidayMap(data);
   for (let i = 0; i < 28; i++) {
     const day = addDays(startOfDay(after), i);
-    if (!inSemester(data, day)) continue;
-    if (data.settings.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    const c = activeClassesOn(data, day).find((x) => x.subject.id === subjectId && x.start > after);
+    const c = liveClassesOn(data, day).find((x) => x.subject.id === subjectId && x.start > after);
     if (c) return c;
   }
   return undefined;

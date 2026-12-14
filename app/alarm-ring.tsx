@@ -17,7 +17,7 @@ import { useApp } from '@/src/store';
 import { isBuiltin, SOUND_ASSETS } from '@/src/data/sounds';
 import { tint, useTheme } from '@/src/theme';
 import type { Alarm } from '@/src/types';
-import { alarmTimeOn, classesOn, findRingable, holidaysOn } from '@/src/utils/schedule';
+import { alarmTimeOn, findRingable, holidaysOn, liveClassesOn } from '@/src/utils/schedule';
 import { addDays, atTime, DAY_NAMES_TH, formatThaiDate, formatTime, startOfDay, ymd } from '@/src/utils/time';
 
 const MAX_RING_MS = 10 * 60 * 1000;
@@ -57,7 +57,7 @@ export default function AlarmRing() {
   }>();
   const now = useNow(1000);
   const state = useApp();
-  const alarm = findRingable(state, params.alarmId);
+  const alarm = findRingable(state, params.alarmId, params.date);
   const preview = params.preview === '1';
   const needChallenge = preview ? params.challenge === '1' : !!alarm?.challenge;
   const label = (preview ? params.label : alarm?.label) || 'ตื่นได้แล้ว!';
@@ -183,7 +183,7 @@ export default function AlarmRing() {
     if (alarm?.detail) return alarm.detail;
     const holidays = holidaysOn(state, today);
     if (holidays.length) return `🎉 วันนี้${holidays[0].name}`;
-    const classes = classesOn(state, today);
+    const classes = liveClassesOn(state, today);
     const due = state.tasks.filter((x) => !x.done && ymd(new Date(x.due)) === ymd(today));
     const parts: string[] = [];
     if (classes.length) parts.push(`📚 วันนี้มี ${classes.length} คาบ เริ่ม ${hm(classes[0].session.start)} ${classes[0].subject.name}`);

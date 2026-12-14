@@ -7,6 +7,7 @@ import { appNow, setAppTimeZone } from '@/src/utils/clock';
 import type {
   CustomSound,
   ClassException,
+  Makeup,
   Activity,
   ActivityLog,
   Alarm,
@@ -32,6 +33,8 @@ export const DEFAULT_SETTINGS: Settings = {
   classReminderMin: 10,
   remindAtStart: false,
   classAlarmStyle: false,
+  makeupRemind: true,
+  makeupRemindTime: '18:00',
   skipClassOnHoliday: true,
   holidayNotify: true,
   holidayNotifyTime: '18:00',
@@ -86,7 +89,9 @@ interface AppState extends AppData {
 
   addCustomSound: (s: CustomSound) => void;
   removeCustomSound: (id: string) => void;
-  cancelClass: (sessionId: string, date: YMD, reason: string) => void;
+  cancelClass: (sessionId: string, date: YMD, reason: string, makeup?: Makeup) => void;
+  /** ตั้ง/แก้/ล้างข้อมูลเรียนชดของคาบที่ยกไว้ (undefined = ไม่ต้องเรียนชด) */
+  setMakeup: (sessionId: string, date: YMD, makeup: Makeup | undefined) => void;
   restoreClass: (sessionId: string, date: YMD) => void;
   saveActivity: (a: Activity) => void;
   deleteActivity: (id: string) => void;
@@ -201,16 +206,27 @@ export const useApp = create<AppState>()(
             settings: s.settings.alarmSound === key ? { ...s.settings, alarmSound: s.settings.alarmSoundFallback } : s.settings,
           };
         }),
-      cancelClass: (sessionId, date, reason) =>
+      cancelClass: (sessionId, date, reason, makeup) =>
         set((s) => {
           const cutoff = ymd(new Date(Date.now() - 60 * 86400000));
+          // เก็บรายการเก่าไว้ถ้ายังมีเรียนชดที่ยังไม่ระบุวัน หรือวันเรียนชดยังไม่ผ่านพ้นไปนาน
+          const keep = (e: ClassException) =>
+            e.date >= cutoff || (!!e.makeup && (!e.makeup.date || e.makeup.date >= cutoff));
           return {
             classExceptions: [
-              ...s.classExceptions.filter((e) => e.date >= cutoff && !(e.sessionId === sessionId && e.date === date)),
-              { sessionId, date, reason },
+              ...s.classExceptions.filter((e) => keep(e) && !(e.sessionId === sessionId && e.date === date)),
+              { sessionId, date, reason, ...(makeup ? { makeup } : {}) },
             ],
           };
         }),
+      setMakeup: (sessionId, date, makeup) =>
+        set((s) => ({
+          classExceptions: s.classExceptions.map((e) => {
+            if (e.sessionId !== sessionId || e.date !== date) return e;
+            const { makeup: _old, ...rest } = e;
+            return makeup ? { ...rest, makeup } : rest;
+          }),
+        })),
       restoreClass: (sessionId, date) =>
         set((s) => ({ classExceptions: s.classExceptions.filter((e) => !(e.sessionId === sessionId && e.date === date)) })),
       saveActivity: (a) => set((s) => ({ activities: upsert(s.activities, a) })),

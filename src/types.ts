@@ -34,6 +34,17 @@ export interface ClassException {
   sessionId: string;
   date: YMD;
   reason: string;
+  /** มีค่า = คาบนี้ต้องเรียนชด (date ว่าง = ยังไม่ระบุวัน) */
+  makeup?: Makeup;
+}
+
+/** รายละเอียดการเรียนชด */
+export interface Makeup {
+  /** วันที่เรียนชด ว่าง = ยังไม่ระบุ */
+  date?: YMD;
+  start: HHMM;
+  end: HHMM;
+  room?: string;
 }
 
 export interface Note {
@@ -145,6 +156,9 @@ export interface Settings {
   classReminderMin: number;
   /** เตือนคาบเรียนแบบนาฬิกาปลุก */
   classAlarmStyle: boolean;
+  /** เตือนทุกวันให้ระบุวัน ถ้ามีเรียนชดที่ยังไม่ระบุวัน */
+  makeupRemind: boolean;
+  makeupRemindTime: HHMM;
   /** เตือนอีกครั้งเมื่อคาบเริ่ม */
   remindAtStart: boolean;
   /** ไม่เตือนคาบเรียนในวันหยุด */

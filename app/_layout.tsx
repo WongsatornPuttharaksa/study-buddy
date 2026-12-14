@@ -19,7 +19,7 @@ import { checkForAppUpdate } from '@/src/services/otaUpdate';
 import { ringState } from '@/src/services/ringState';
 import { useApp } from '@/src/store';
 import { useTheme } from '@/src/theme';
-import { findRingable } from '@/src/utils/schedule';
+import { findRingable, pendingMakeups } from '@/src/utils/schedule';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -68,7 +68,7 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   }
 
   if (data?.type === 'alarm' && data.alarmId) {
-    const alarm = findRingable(state, data.alarmId);
+    const alarm = findRingable(state, data.alarmId, data.date);
     if (action === 'snooze' && alarm) {
       await scheduleSnooze(alarm);
       return;
@@ -91,6 +91,15 @@ async function handleResponse(response: Notifications.NotificationResponse) {
   }
   if (data?.type === 'note' && data.noteId) {
     router.push({ pathname: '/note/[id]', params: { id: data.noteId } });
+    return;
+  }
+  if (data?.type === 'makeup') {
+    const list = pendingMakeups(state);
+    if (list.length === 1) {
+      router.push({ pathname: '/class-cancel', params: { sessionId: list[0].session.id, date: list[0].exception.date } });
+    } else {
+      router.push('/timetable');
+    }
     return;
   }
   if (data?.type === 'class' && data.sessionId && data.date) {

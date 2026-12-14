@@ -1,4 +1,4 @@
-import { hm } from '@/src/utils/time';
+import { hm, parseYMD } from '@/src/utils/time';
 import { appNow, getAppTimeZone, toReal } from '@/src/utils/clock';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -10,7 +10,7 @@ import { ANDROID_FULLSCREEN, cancelFsByPrefix, scheduleFsAlarm, setupFullScreenC
 import { BUILTIN_SOUNDS, isBuiltin } from '@/src/data/sounds';
 import { holidayMap } from '@/src/store';
 import type { Alarm } from '@/src/types';
-import { activeClassesOn, activitiesOn, alarmTimeOn, classesOn, inSemester } from '@/src/utils/schedule';
+import { activeClassesOn, activitiesOn, alarmTimeOn, classesOn, inSemester, liveClassesOn, pendingMakeups } from '@/src/utils/schedule';
 import {
   addDays,
   atTime,
@@ -245,13 +245,13 @@ function buildRingRequests(data: AppData & { dismissedAlarms: string[] }, now: D
       ].filter(Boolean).join(' ');
       out.push(...ringRequests(`act:${a.id}`, at, `${a.emoji} ${a.title}`, body, i, dismissed));
     }
-    if (s.classAlarmStyle && s.classReminderMin > 0 && inSemester(data, day) && !(s.skipClassOnHoliday && hmap.has(ymd(day)))) {
-      for (const c of activeClassesOn(data, day)) {
+    if (s.classAlarmStyle && s.classReminderMin > 0) {
+      for (const c of liveClassesOn(data, day)) {
         const at = new Date(c.start.getTime() - s.classReminderMin * 60000);
         if (at <= now) continue;
         const body = `อีก ${s.classReminderMin} นาที • ${hm(c.session.start)}–${hm(c.session.end)}${c.room ? ` • ห้อง ${c.room}` : ''}`;
         out.push(
-          ...ringRequests(`class:${c.session.id}`, at, subjectLabel(c.subject), body, i, dismissed, {
+          ...ringRequests(`class:${c.session.id}`, at, `${c.makeup ? 'เรียนชด: ' : ''}${subjectLabel(c.subject)}`, body, i, dismissed, {
             sessionId: c.session.id,
             date: ymd(day),
           }),
@@ -326,11 +326,9 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
   // ---- คาบเรียน 14 วันข้างหน้า ----
   for (let i = 0; i < 14; i++) {
     const day = addDays(startOfDay(now), i);
-    if (!inSemester(data, day)) continue;
-    if (s.skipClassOnHoliday && hmap.has(ymd(day))) continue;
-    for (const c of activeClassesOn(data, day)) {
+    for (const c of liveClassesOn(data, day)) {
       const where = c.room ? ` • ห้อง ${c.room}` : '';
-      const title = subjectLabel(c.subject);
+      const title = `${c.makeup ? '(เรียนชด) ' : ''}${subjectLabel(c.subject)}`;
       const body = `${hm(c.session.start)}–${hm(c.session.end)}${where}${c.subject.teacher ? ' • ' + c.subject.teacher : ''}`;
       const before = new Date(c.start.getTime() - s.classReminderMin * 60000);
       if (s.classReminderMin > 0 && before > now && !s.classAlarmStyle) {
@@ -352,6 +350,34 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
             categoryIdentifier: 'class',
             data: { type: 'class', subjectId: c.subject.id, sessionId: c.session.id, date: ymd(day) },
           }, CHANNEL.class),
+        );
+      }
+    }
+  }
+
+  // ---- เรียนชดที่ยังไม่ระบุวัน: เตือนทุกวันจนกว่าจะระบุ ----
+  if (s.makeupRemind) {
+    const pending = pendingMakeups(data);
+    if (pending.length) {
+      const label = (p: (typeof pending)[number]) => {
+        const d = parseYMD(p.exception.date);
+        return `${subjectLabel(p.subject)} (ยกคลาสวัน${DAY_NAMES_TH[d.getDay()]}ที่ ${formatThaiDate(d)})`;
+      };
+      const body = [...pending.slice(0, 4).map((p) => `• ${label(p)}`), pending.length > 4 ? `และอีก ${pending.length - 4} วิชา` : '', 'แตะเพื่อระบุวันเรียนชด']
+        .filter(Boolean)
+        .join('\n');
+      for (let i = 0; i < 5; i++) {
+        const at = atTime(addDays(startOfDay(now), i), s.makeupRemindTime);
+        if (at <= now) continue;
+        out.push(
+          dateReq(`makeup:${ymd(at)}`, at, {
+            title:
+              pending.length === 1
+                ? `📝 มีเรียนชดวิชา${subjectLabel(pending[0].subject)} โปรดระบุวัน`
+                : `📝 มีเรียนชด ${pending.length} วิชาที่ยังไม่ระบุวัน โปรดระบุวัน`,
+            body,
+            data: { type: 'makeup' },
+          }, CHANNEL.task),
         );
       }
     }
@@ -441,7 +467,7 @@ function buildOtherRequests(data: AppData, now: Date): Req[] {
       const at = atTime(today, s.dailySummaryTime);
       if (at <= now) continue;
       if (hmap.has(ymd(tomorrow)) && s.holidayNotify) continue; // มีแจ้งเตือนวันหยุดแล้ว
-      const all = inSemester(data, tomorrow) ? classesOn(data, tomorrow) : [];
+      const all = classesOn(data, tomorrow).filter((c) => c.makeup || inSemester(data, tomorrow));
       const classes = all.filter((c) => !c.cancelled);
       const cancelledTomorrow = all.filter((c) => c.cancelled);
       const dueTomorrow = data.tasks.filter((t) => !t.done && ymd(new Date(t.due)) === ymd(tomorrow));

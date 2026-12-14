@@ -1,3 +1,4 @@
+import { MakeupBanner } from '@/src/components/MakeupBanner';
 import { hm } from '@/src/utils/time';
 import { router, useNavigation } from 'expo-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
@@ -107,6 +108,8 @@ function ClassTimetable() {
           {subjects.length} วิชา{'\n'}{weeklyHours(sessions).toFixed(1)} ชม./สัปดาห์
         </T>
       </View>
+
+      <MakeupBanner />
 
       {subjects.some(needsName) && (
         <Card onPress={() => router.push('/rename-subjects')} style={{ backgroundColor: t.primarySoft, borderColor: t.primarySoft }}>

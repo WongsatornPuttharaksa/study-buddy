@@ -97,6 +97,16 @@ export default function SettingsScreen() {
         />
         <ToggleRow label="เตือนอีกครั้งตอนเริ่มคาบ" value={settings.remindAtStart} onChange={(v) => updateSettings({ remindAtStart: v })} />
         <ToggleRow
+          icon="repeat-outline"
+          label="เตือนเรียนชดที่ยังไม่ระบุวัน"
+          hint="เตือนทุกวันจนกว่าจะระบุวันเรียนชด"
+          value={settings.makeupRemind}
+          onChange={(v) => updateSettings({ makeupRemind: v })}
+        />
+        {settings.makeupRemind && (
+          <TimeField label="เวลาเตือน" value={settings.makeupRemindTime} onChange={(v) => updateSettings({ makeupRemindTime: v })} />
+        )}
+        <ToggleRow
           label="ไม่เตือนคาบเรียนในวันหยุด"
           hint="วันหยุดราชการ + วันหยุดที่เพิ่มเอง"
           value={settings.skipClassOnHoliday}

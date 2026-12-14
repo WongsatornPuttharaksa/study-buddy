@@ -1,3 +1,4 @@
+import { MakeupBanner } from '@/src/components/MakeupBanner';
 import { is12h } from '@/src/utils/time';
 import { hm } from '@/src/utils/time';
 import { getAppTimeZone, ZONES } from '@/src/utils/clock';
@@ -33,7 +34,8 @@ export default function TodayScreen() {
   const today = startOfDay(now);
   const holidaysToday = holidaysOn(state, today);
   const isOff = holidaysToday.length > 0 && state.settings.skipClassOnHoliday;
-  const todaysAll = inSemester(state, today) && !isOff ? classesOn(state, today) : [];
+  // คาบเรียนชดแสดงเสมอ แม้อยู่นอกภาคเรียนหรือตรงวันหยุด
+  const todaysAll = classesOn(state, today).filter((c) => c.makeup || (inSemester(state, today) && !isOff));
   const todays = todaysAll.filter((c) => !c.cancelled);
   const { current, next } = nowAndNext(state, now);
 
@@ -94,6 +96,8 @@ export default function TodayScreen() {
         <QuickAction icon="journal-outline" label="บันทึก" color={t.holiday} onPress={() => router.push({ pathname: '/log/[id]', params: { id: 'new' } })} />
         <QuickAction icon="timer-outline" label="โฟกัส" color={t.warning} onPress={() => router.push('/focus')} />
       </View>
+
+      <MakeupBanner />
 
       {holidaysToday.length > 0 && (
         <Card style={{ backgroundColor: tint(t.holiday, 0.14), borderColor: tint(t.holiday, 0.4) }}>
@@ -190,6 +194,7 @@ export default function TodayScreen() {
                       <T weight="700" numberOfLines={1} style={[{ flexShrink: 1 }, c.cancelled ? { textDecorationLine: 'line-through' } : null]}>
                         {subjectLabel(c.subject)}
                       </T>
+                      {c.makeup && !c.cancelled && <Badge label="เรียนชด" color={t.warning} />}
                       {c.cancelled && <Badge label={`🚫 ${c.cancelled}`} color={t.danger} />}
                     </View>
                     <T sub size={13} numberOfLines={1}>
